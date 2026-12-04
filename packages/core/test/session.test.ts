@@ -110,6 +110,26 @@ describe('session lifecycle', () => {
     }
   });
 
+  it('marks a moment that has passed, but never the future', async () => {
+    const { time, capture, config } = setup();
+    const session = await createSession(config);
+    await session.consent({ textVersion: 'v1', granted: [] });
+    await session.start();
+    time.advance(10);
+    const shown = await session.nextFrame();
+    time.advance(30);
+    session.mark('answered');
+    expect(session.mark('trial', { rt: 30 }, { t: shown, source: 'jspsych' })).toBe(10);
+    expect(() => session.mark('x', {}, { t: 41 })).toThrow(RangeError);
+    expect(() => session.mark('x', {}, { t: Number.NaN })).toThrow(RangeError);
+    await session.end();
+    const rows = (capture.files[0]?.['streams/task.markers.jsonl'] ?? '').trim().split('\n');
+    expect(rows.map((r) => JSON.parse(r) as unknown)).toEqual([
+      { t: 10, name: 'trial', source: 'jspsych', data: { rt: 30 } },
+      { t: 40, name: 'answered', source: 'api', data: null },
+    ]);
+  });
+
   it('records only consented sensors and exports a schema-valid bundle', async () => {
     const { time, a, b, capture, store, config } = setup();
     const session = await createSession(config);

@@ -86,6 +86,16 @@ export interface WithdrawResult {
   sinks: SinkResult[];
 }
 
+export interface MarkOptions {
+  /** Session time of a moment that has passed, from `now()` or `nextFrame()`. Default: now. */
+  t?: SessionMs;
+  /** How `t` was measured. Default `api`: when `mark()` was called. */
+  source?: MarkerSource;
+}
+
+const MARKER_SOURCES = ['api', 'frame', 'jspsych'] as const;
+export type MarkerSource = (typeof MARKER_SOURCES)[number];
+
 export interface SessionEvents {
   state: SessionState;
   quality: { sensorId: string; quality: Record<string, unknown> };
@@ -150,8 +160,8 @@ const MARKERS_STREAM: StreamSpec = {
       type: 'enum',
       unit: null,
       description:
-        'api: performance.now() at mark(). frame: requestAnimationFrame timestamp (markOnNextFrame). jspsych: jsPsych extension.',
-      enumValues: ['api', 'frame', 'jspsych'],
+        'api: when mark() was called. frame: the frame in which something appeared (requestAnimationFrame). jspsych: the frame in which a jsPsych trial appeared.',
+      enumValues: MARKER_SOURCES,
     },
     { name: 'data', type: 'object', unit: null, description: 'Researcher-provided payload.' },
   ],
@@ -162,7 +172,7 @@ const SENSOR_ID = /^[a-z][a-z0-9_]*$/;
 /** Individually logged guard rejections per stream; the rest are counted. */
 const LOGGED_REJECTIONS = 10;
 const SENSOR_STOP_TIMEOUT_MS = 5000;
-const MARK_FRAME_TIMEOUT_MS = 1000;
+const FRAME_TIMEOUT_MS = 1000;
 
 interface Pointer {
   v: 1;
@@ -593,12 +603,14 @@ export class Session {
     });
   }
 
-  /** Record a task marker now. Returns its session time. */
-  mark(name: string, data?: Record<string, unknown>): SessionMs {
+  /** Record a task marker now, or at an earlier moment. Returns its session time. */
+  mark(name: string, data?: Record<string, unknown>, options: MarkOptions = {}): SessionMs {
     this.#expect(['running', 'paused'], 'mark()');
     validateMarker(name, data);
-    const t = this.#requireClock().now();
-    this.#append('task.markers', [t, name, 'api', data ?? null]);
+    const now = this.now();
+    const { t = now, source = 'api' } = options;
+    if (!(t >= 0 && t <= now)) throw new RangeError(`mark("${name}"): t must be between 0 and now`);
+    this.#append('task.markers', [t, name, source, data ?? null]);
     return t;
   }
 
@@ -612,39 +624,37 @@ export class Session {
   markOnNextFrame(name: string, data?: Record<string, unknown>): Promise<SessionMs> {
     this.#expect(['running', 'paused'], 'markOnNextFrame()');
     validateMarker(name, data);
+    return this.#frame().then((frame) => this.mark(name, data, frame));
+  }
+
+  /**
+   * The session time of the next animation frame, without recording anything. Use it to mark that
+   * moment later, when you know more about it: `mark(name, data, { t })`.
+   */
+  nextFrame(): Promise<SessionMs> {
+    this.#expect(['running', 'paused'], 'nextFrame()');
+    return this.#frame().then((frame) => frame.t);
+  }
+
+  #frame(): Promise<Required<MarkOptions>> {
+    const clock = this.#requireClock();
     const raf = (globalThis as { requestAnimationFrame?: (cb: (ts: number) => void) => number })
       .requestAnimationFrame;
     const hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
-    if (!raf || hidden) return Promise.resolve(this.mark(name, data));
-
-    const called = this.now();
-    return new Promise((resolve, reject) => {
-      let settled = false;
-      const record = (t: SessionMs, source: 'api' | 'frame') => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        if (this.#state !== 'running' && this.#state !== 'paused') {
-          reject(
-            new SessionStateError(
-              `markOnNextFrame("${name}"): session ${this.#state} before the frame`,
-            ),
-          );
-          return;
-        }
-        this.#append('task.markers', [t, name, source, data ?? null]);
-        resolve(t);
-      };
+    const called = clock.now();
+    if (!raf || hidden) return Promise.resolve({ t: called, source: 'api' });
+    return new Promise((resolve) => {
       const timer = setTimeout(() => {
-        record(this.#requireClock().now(), 'api');
-      }, MARK_FRAME_TIMEOUT_MS);
+        resolve({ t: clock.now(), source: 'api' });
+      }, FRAME_TIMEOUT_MS);
       raf((ts) => {
+        clearTimeout(timer);
         // A frame's timestamp is when the browser began it, and that can be before this call. But
         // nothing appears before it was rendered, so reaction times must never come out negative.
         // It can also be slightly ahead of the clock: Firefox rounds `performance.now()` down, but
         // not frame times. Then the next marker would come out earlier than this one.
-        const clock = this.#requireClock();
-        record(Math.min(Math.max(called, clock.fromPerf(ts)), clock.now()), 'frame');
+        const t = Math.min(Math.max(called, clock.fromPerf(ts)), clock.now());
+        resolve({ t, source: 'frame' });
       });
     });
   }
