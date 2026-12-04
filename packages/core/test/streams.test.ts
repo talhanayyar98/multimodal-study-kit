@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { checkPayload, guardRow, resolveStream } from '../src/index.js';
+import { checkPayload, guardRow, resolveStream } from '../src/streams.js';
 import type { StreamSpec } from '../src/index.js';
 
 const spec: StreamSpec = {

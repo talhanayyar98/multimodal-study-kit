@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { DISCONTINUITY_THRESHOLD_MS, SessionClock } from '../src/index.js';
+import { DISCONTINUITY_THRESHOLD_MS, SessionClock } from '../src/clock.js';
 import { fakeTime } from './helpers.js';
 
 describe('SessionClock', () => {

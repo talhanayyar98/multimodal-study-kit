@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createSession, openIndexedDbStore } from '../src/index.js';
+import { createSession } from '../src/index.js';
 import type { ChunkStore, SessionRecord, Sink, StoredChunk } from '../src/index.js';
+import { openIndexedDbStore } from '../src/store/indexeddb.js';
 import { nextFrame, recordingSink, schemaErrors, sleep } from './browser.js';
 
 const dbNames: string[] = [];

@@ -12,7 +12,7 @@ export interface ColumnSpec {
   enumValues?: readonly string[];
   /** Decimal places written for `number` columns. Omit for shortest round-trip output. */
   precision?: number;
-  /** Max length for `string` columns (default {@link DEFAULT_MAX_STRING}). */
+  /** Max length for `string` columns (default 256). */
   maxLength?: number;
 }
 

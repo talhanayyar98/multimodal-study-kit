@@ -93,8 +93,8 @@ export interface MarkOptions {
   source?: MarkerSource;
 }
 
-const MARKER_SOURCES = ['api', 'frame', 'jspsych'] as const;
-export type MarkerSource = (typeof MARKER_SOURCES)[number];
+export type MarkerSource = 'api' | 'frame' | 'jspsych';
+const MARKER_SOURCES: readonly MarkerSource[] = ['api', 'frame', 'jspsych'];
 
 export interface SessionEvents {
   state: SessionState;

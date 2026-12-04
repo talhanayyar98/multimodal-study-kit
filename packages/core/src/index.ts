@@ -1,7 +1,5 @@
 /**
  * @mmstudykit/core: session, clock, consent, streams, markers, recorder and export.
- *
- * Pre-alpha. See the README for the quickstart and PLAN.md for the design.
  */
 export { createSession, isValidId, Session, SessionStateError } from './session.js';
 export type {
@@ -26,9 +24,8 @@ export type {
   SensorStatus,
 } from './sensor.js';
 export type { ColumnSpec, ResolvedStream, StreamSpec } from './streams.js';
-export { checkPayload, guardRow, resolveStream } from './streams.js';
-
-export { SessionClock, browserTimeSource, DISCONTINUITY_THRESHOLD_MS } from './clock.js';
+export { checkPayload, resolveStream } from './streams.js';
+export type { RecorderOptions } from './recorder.js';
 export type { ClockState, LastSeen, TimeSource } from './clock.js';
 
 export { downloadSink } from './sinks.js';
@@ -48,8 +45,7 @@ export type { BundleFile, SessionBundle, StreamPart } from './export/bundle.js';
 
 export { MemoryStore } from './store/memory.js';
 export { SupersededError } from './store/types.js';
-export { openIndexedDbStore } from './store/indexeddb.js';
-export type { ChunkStore, SessionRecord, StoredChunk } from './store/types.js';
+export type { ChunkStore, PersistedState, SessionRecord, StoredChunk } from './store/types.js';
 
 export { MANIFEST_FORMAT, SCHEMA_VERSION } from './manifest.js';
 export type {
