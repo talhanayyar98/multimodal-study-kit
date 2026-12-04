@@ -6,7 +6,7 @@ This folder is the **language-neutral contract** between the browser toolkit (wh
 | ---------------------- | ---------------------------------------------------------------------------- |
 | `manifest.schema.json` | JSON Schema (2020-12) for `manifest.json`, currently **v0.1.0 (draft)**      |
 | `fixtures/`            | Example bundles. Both the TypeScript and Python test suites run against them |
-| `upload-protocol.md`   | HTTP upload protocol for the upload sink (coming in M3)                      |
+| `upload-protocol.md`   | How `httpSink` sends sessions to a server                                    |
 
 ## Bundle layout
 

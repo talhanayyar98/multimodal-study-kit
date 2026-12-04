@@ -90,6 +90,11 @@ export class IndexedDbStore implements ChunkStore {
     return value as SessionRecord | undefined;
   }
 
+  async list(): Promise<SessionRecord[]> {
+    const tx = this.#db.transaction(SESSIONS, 'readonly');
+    return (await request(tx.objectStore(SESSIONS).getAll())) as SessionRecord[];
+  }
+
   async *chunks(sessionId: string, stream: string): AsyncIterable<StoredChunk> {
     let from = 0;
     for (;;) {

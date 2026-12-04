@@ -33,6 +33,8 @@ export interface FrameResult {
   inferenceMs: number;
   /** Mean luma 0–1 of the frame. */
   brightness: number;
+  /** `[centre x, centre y, width]` of the face in the image, 0–1. For live framing help only. */
+  box: [number, number, number] | null;
   blendshapes: (number | null)[] | null;
   headPose: number[] | null;
   iris: (number | null)[] | null;

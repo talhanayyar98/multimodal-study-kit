@@ -193,6 +193,7 @@ function failed(id = -1): FrameResult {
     face: false,
     inferenceMs: 0,
     brightness: 0,
+    box: null,
     blendshapes: null,
     headPose: null,
     iris: null,

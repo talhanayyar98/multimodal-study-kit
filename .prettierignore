@@ -12,3 +12,5 @@ spec/fixtures/**/*.jsonl
 **/.test-assets/
 **/.e2e-site/
 **/e2e/fixtures/
+apps/demo/public/
+**/next-env.d.ts

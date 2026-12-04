@@ -74,6 +74,8 @@ export interface ChunkStore {
     options?: { takeover?: boolean },
   ): Promise<void>;
   load(sessionId: string): Promise<SessionRecord | undefined>;
+  /** Every stored session record (see `listStoredSessions`). */
+  list(): Promise<SessionRecord[]>;
   /** Chunks of one stream in sequence order, read in pages so memory stays bounded. */
   chunks(sessionId: string, stream: string): AsyncIterable<StoredChunk>;
   /** Delete the record and every chunk of a session. */

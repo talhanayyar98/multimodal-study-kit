@@ -13,10 +13,15 @@ out/
 coverage/
 .eslintcache
 
+# Generated
+next-env.d.ts
+apps/demo/public/mmstudykit-face/
+
 # Test artifacts
 packages/face/spike/public/
 packages/face/.test-assets/
 packages/face/.e2e-site/
+apps/demo/.e2e/
 .vitest/
 .roundtrip/
 playwright-report/

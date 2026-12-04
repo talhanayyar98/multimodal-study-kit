@@ -1,6 +1,6 @@
 # PLAN — multimodal-study-kit (working name)
 
-> Status: **M2 nearly done**, 2026-11-15. The face sensor is built and tested; the head-pose sign check and the face-detection e2e wait for the recorded clip (Q5). See [§11 M2](#m2--face-sensor). Every open question in [§12](#12-open-questions) is decided.
+> Status: **M3 done**, 2026-12-04. From M2, the head-pose sign check and the face-detection e2e still wait for the recorded clip (Q5). See [§11](#11-milestones-refined). Every open question in [§12](#12-open-questions) is decided.
 > This plan covers architecture, the public API (what a researcher's code looks like), the refined milestones, risks, and the questions that need answers before M1.
 > Everything marked _verified_ was checked against current packages or docs on 2026-11-15 (see [§13 Verification log](#13-verification-log)). Everything else is a design proposal.
 
@@ -62,7 +62,7 @@ Most of the brief stands. These are the changes I'm proposing, roughly in order 
 | `packages/core`     | `@mmstudykit/core`    | Session lifecycle, clock, stream registry, markers, consent model and enforcement, recorder (memory → IndexedDB), resume, manifest, CSV/JSONL encoders, sinks (download zip, HTTP), sensor interface | `fflate` (zip, ~8 kB gz, tree-shaken)                                                     |
 | `packages/sensors`  | `@mmstudykit/sensors` | `pointer`, `keyboard`, `page` sensors via subpath exports (`@mmstudykit/sensors/pointer`, …)                                                                                                         | none (peer: core)                                                                         |
 | `packages/face`     | `@mmstudykit/face`    | Face sensor on MediaPipe FaceLandmarker, worker and main-thread pipelines, feature extractors, quality metrics, asset helper                                                                         | `@mediapipe/tasks-vision` exactly 1.2.3, bundled into the self-hosted assets (peer: core) |
-| `packages/react`    | `@mmstudykit/react`   | `StudySessionProvider`, `useStudySession`, `useSensorQuality`, `<ConsentGate>`, `<CameraCheck>`, `<SensorStatus>`, `<PauseControls>`                                                                 | none (peers: react, core)                                                                 |
+| `packages/react`    | `@mmstudykit/react`   | `<Study>` and its parts: `StudySessionProvider`, `useStudySession`, `useSensorQuality`, `<ConsentGate>`, `<CameraCheck>`, `<StudyBar>` (`<SensorStatus>`, `<PauseControls>`)                         | none (peers: react, core)                                                                 |
 | `packages/jspsych`  | `@mmstudykit/jspsych` | jsPsych 8 extension, consent trial, ESM plus IIFE/CDN build                                                                                                                                          | none (peers: jspsych, core)                                                               |
 | `python/mmstudykit` | `mmstudykit` (PyPI)   | `load_session`, `align`, `epochs`, typed                                                                                                                                                             | `pandas`, `numpy`                                                                         |
 | `apps/demo`         | private               | Next.js demo study and researcher view (static export)                                                                                                                                               | next, react                                                                               |
@@ -127,7 +127,7 @@ Dependency direction: `sensors`, `face`, `react` and `jspsych` → `core`. Nothi
 **Markers**
 
 - `session.mark(name, data?)` timestamps at call time and returns `t`.
-- `session.markOnNextFrame(name, data?)` resolves with the next `requestAnimationFrame` timestamp, which approximates frame onset. Use it for stimulus onsets.
+- `session.markOnNextFrame(name, data?)` resolves with the next `requestAnimationFrame` timestamp, which approximates frame onset. Use it for stimulus onsets. The marker is never earlier than the call: browsers stamp a frame with its start, which can be before the click handler that rendered the stimulus (seen in Firefox).
 - Markers go to `task.markers.jsonl`.
 
 **Recorder**
@@ -139,13 +139,14 @@ Dependency direction: `sensors`, `face`, `react` and `jspsych` → `core`. Nothi
 - **Unload spill (M1).** The IndexedDB spec aborts unfinished transactions when a document unloads, so a flush started in `pagehide` is not reliable. On `pagehide`, `visibilitychange→hidden` and `freeze`, the session also writes every unsaved chunk (in flight, pending and freshly cut) to `sessionStorage`, which is synchronous and survives a reload in the same tab. On resume, the chunks that the record's sequence numbers show were never committed are merged. The spill is removed once IndexedDB confirms a write. A crash (as opposed to an orderly unload) can still lose up to one flush interval.
 - **Single writer (M1).** Each page holds a random writer token, and the store checks it inside the write transaction. Resuming takes the session over, and an older page still holding it (for example one restored from the back/forward cache in a multi-page study) gets `SupersededError` on its next write. That page stops recording and moves to `superseded`.
 
-**Sinks** get the final bundle (`onEnd`) and withdrawal (`onWithdraw`). Chunk delivery during the session (`onChunk`) is deferred to M3 with `httpSink`, where its retry semantics get designed together.
+**Sinks** get newly saved rows while the session records (`onProgress`), the final bundle (`onEnd`) and withdrawal (`onWithdraw`).
 
 - A bundle's files are read lazily from the store, so a sink must read them inside `onEnd`. Afterwards they throw rather than silently returning nothing.
-- Local data is deleted only once every sink has succeeded (or never, with `keepLocalData`). If a sink fails, `end()` reports it and `session.exportBundle()` still works.
+- Local data is deleted only once every sink has succeeded (or never, with `keepLocalData`). If a sink fails, `end()` reports it, `session.retryDelivery()` tries again (also after a reload), and `session.exportBundle()` still works. `listStoredSessions()` finds data that was left behind on a device.
+- A withdrawal that a sink couldn't confirm stays pending. Calling `withdraw()` again retries it.
 
 - `downloadSink()` builds the zip at the end by **streaming** chunks out of IndexedDB through `fflate`, so memory stays bounded.
-- `httpSink()` uploads chunks during the session (crash-tolerant, idempotent chunk IDs, retry with backoff) and uploads the manifest at the end.
+- `httpSink()` uploads numbered parts during the session and the manifest at the end. The server answers with the parts it's missing, so lost requests and reloads resolve themselves ([§6.5](#65-upload-protocol-m3)).
 
 **Sensor** is a plain object implementing the interface in [§3.6](#36-extension-point-for-sensor-authors-and-future-gaze-module). Sensors declare their streams up front, because consent text and the manifest both depend on them, and they receive a `SensorContext` with `clock`, `emit`, `reportQuality`, and an `AbortSignal`.
 
@@ -206,21 +207,22 @@ session.on('quality', (q) => console.log(q.face?.effectiveFps, q.face?.facePrese
 ### 3.2 React
 
 ```tsx
-<StudySessionProvider session={session}>
-  <ConsentGate textVersion="ethics-2026-017-v3" declined={<ThanksAnyway />}>
-    <CameraCheck minFacePresentRatio={0.9} onPass={() => setStep('task')} />
-    <SensorStatus /> {/* live fps / face present / brightness / paused */}
-    <PauseControls /> {/* pause, resume, withdraw with confirmation */}
-    <ReadingTask />
-  </ConsentGate>
-</StudySessionProvider>;
+<Study
+  title="Reading study"
+  config={(participantId) => ({ studyId: 'reading-2026', participantId, sensors, sinks })}
+  consent={{ textVersion: 'ethics-v3', information: <Information /> }}
+>
+  <ReadingTask />
+</Study>;
 
 function ReadingTask() {
-  const { markOnNextFrame } = useStudySession();
+  const { markOnNextFrame, finish } = useStudySession();
   useEffect(() => void markOnNextFrame('passage_shown', { passage: 1 }), []);
   /* … */
 }
 ```
+
+`<Study>` is made of parts that also work on their own. See [docs/react.md](docs/react.md).
 
 ### 3.3 jsPsych 8
 
@@ -257,7 +259,7 @@ s.epochs(marker="stimulus_onset", window=(-500, 3000), streams=["face.headpose"]
 
 `session.describe()` returns structured data plus default English text, generated from the actual configuration:
 
-> **Webcam (face features), 15 times per second.** Your camera image is analysed on your device. Video is never saved or sent. We record head orientation and 52 facial-movement scores. We do **not** record your face image or a full face mesh.
+> **Webcam, 15 times per second.** Your camera image is analysed on your device. Video is never saved or sent. We record head orientation and 52 facial-movement scores. We do **not** record your face image or a full face mesh.
 > **Keyboard timing.** We record when keys are pressed and released and the type of key (letter, digit, space, …). We do **not** record which keys or what you type. Password fields are never recorded.
 
 Researchers can override or translate the text. The manifest records the version and hash of what was shown.
@@ -398,14 +400,15 @@ All but full landmarks fit easily. Full landmarks need opt-in, streaming export,
 
 ### 6.5 Upload protocol (M3)
 
-`spec/upload-protocol.md` defines:
+[`spec/upload-protocol.md`](spec/upload-protocol.md) defines three requests:
 
-- `PUT /sessions/{id}/chunks/{stream}/{seq}`, idempotent.
-- `PUT /sessions/{id}/manifest`.
-- `DELETE /sessions/{id}`, for withdrawal.
-- Auth is a bearer token or a signed per-session upload token issued by the researcher's backend.
+- `POST /sessions/{id}/parts`: numbered parts of the streams, in any order and as often as needed.
+- `PUT /sessions/{id}/manifest`: a checkpoint while recording, then the final manifest. The server answers `409` with the parts it doesn't have yet.
+- `DELETE /sessions/{id}`: the participant withdrew. Later uploads get `410`.
 
-Any server can implement it. `apps/receiver` is the reference. Possible later sinks: JATOS (`jatos.uploadResultFile`), Pavlovia.
+The client adds whatever headers the researcher configures, such as a bearer token or a short-lived token from their own backend. Any server can implement the protocol, and `apps/receiver` is the reference. Possible later sinks: JATOS (`jatos.uploadResultFile`), Pavlovia.
+
+_Changed from the first draft:_ one request per chunk became one request for many parts, because a session has a chunk per stream every 2 s.
 
 ### 6.6 XDF / Lab Streaming Layer (stretch)
 
@@ -521,8 +524,11 @@ All versions were checked on npm and PyPI on 2026-11-15. Each runtime dependency
 | esbuild (face, dev, M2)                    | 0.28.2                   | Bundles the engine into self-hostable worker/ESM assets and the CLI (MIT). pnpm keeps its install script blocked; the platform binary works without it |
 | IndexedDB wrapper                          | none                     | ~100-line internal wrapper; we need few operations. (`idb` is the fallback if this grows)                                                              |
 | Playwright + @vitest/browser-playwright    | 1.65.1 / 5.1.0           | Vitest browser mode on Chromium/Firefox/WebKit with trusted input (M1); example e2e (M1); fake camera (M2)                                             |
-| Next.js / React (demo, peers)              | 16.4 / 19.3              | Demo app (brief); static export so it can be hosted like a real study                                                                                  |
-| Express (receiver, M3)                     | 5.x                      | Familiar, readable reference server                                                                                                                    |
+| Next.js / React (demo, peers)              | 16.5 / 19.3              | Demo app (brief); static export so it can be hosted like a real study. `@mmstudykit/react` also accepts React 18.2                                     |
+| axe-core (dev, M3)                         | 4.14                     | Accessibility checks of every participant screen (MPL-2.0, tests only)                                                                                 |
+| eslint-plugin-react-hooks (dev, M3)        | 7.1                      | React's own lint rules                                                                                                                                 |
+| Atkinson Hyperlegible Next (demo, M3)      | 5.3                      | Self-hosted font made for readability (OFL-1.1). Only the demo uses it                                                                                 |
+| Express (receiver, M3)                     | 5.3                      | Familiar, readable reference server                                                                                                                    |
 | uPlot (demo researcher view, M4)           | tbd                      | Fast canvas time-series plots for ~10⁵–10⁶ points; MIT, ~50 kB. Final pick in M4                                                                       |
 | Changesets (M5)                            | 3.0                      | Versioning/changelogs (brief)                                                                                                                          |
 | Python: numpy, pandas / hatchling / pytest | ≥1.26, ≥2.2 / 1.33 / 9.x | Loader; `requires-python >= 3.11` (3.10 reached end-of-life in Oct 2026)                                                                               |
@@ -579,10 +585,8 @@ Changes from the plan, found while building:
 
 Known limitations, carried forward:
 
-- Data left in IndexedDB when an `end()` sink fails, or when a different participant ID takes over a tab, is kept but has no recovery or cleanup API yet. That's planned for M3, alongside `httpSink`.
 - AOI geometry is re-measured on resize, DOM mutations, element scroll and AOI or body size changes. A purely positional shift with none of those (rare) is missed until the next trigger.
 - If `consent()` fails to persist (for example, storage is full), it rejects and the app has to retry.
-- The vanilla e2e runs on Chromium only. Firefox and WebKit are covered by the browser-mode tests, and full-flow e2e on them comes with M2/M3.
 
 ### M2 — Face sensor
 
@@ -626,6 +630,32 @@ Main-thread overhead numbers move to M5 benchmarks.
 - Next.js demo, statically exported: consent → camera check (live quality) → reading task → quiz (markers) → end/download.
 - `httpSink`, `spec/upload-protocol.md`, and the Express receiver, including withdrawal deletion.
 - Privacy test extended to the full demo.
+
+**Status: done (2026-12-04).** `apps/demo/test/study.test.ts` takes a participant through the exported site in Chromium, Firefox and WebKit, under its strict CSP, and uploads to the real receiver. It covers:
+
+- the whole study, from consent to the stored bundle
+- the privacy scan: no other server is contacted, no picture is stored or uploaded, and nothing typed is in the data
+- leaving after a reload, which deletes the data on the device and the server
+- a server that can't be reached when the study ends
+- accessibility checks (axe) on the screens along the way
+
+Playwright has no fake camera for WebKit, so there the participant doesn't allow the camera.
+
+Tests: core 151, sensors 60, face 56, React 41, demo 9, receiver 6, vanilla example 1. `pnpm roundtrip` also loads a session that went through the receiver.
+
+Changes from the plan, found while building:
+
+- **One component, `<Study>`, instead of a set to assemble.** The parts are still exported.
+- **The same light colours for everyone.** Following the device's dark mode would show participants different screens.
+- **No live hints during the task** ("look at the screen"), because they would change the behaviour being measured. A camera that stops is mentioned quietly in the bar, and the task stays on screen.
+- **Pausing covers the task**, so nobody reads on unrecorded.
+- **Frame markers can't precede their call** (§2.3). The Firefox run showed a question "appearing" before the click that brought it up.
+
+Known limitations:
+
+- After a reload, the recording continues, but the task starts from its first step unless the study saves its own progress.
+- The instructions for unblocking a camera follow each browser's current menus and need a look when those change.
+- Safari with a real camera hasn't been tested yet, on the Mac or the iPad.
 
 ### M4 — Ecosystem
 

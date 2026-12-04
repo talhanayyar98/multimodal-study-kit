@@ -27,7 +27,7 @@ export class Recorder {
   #pending: StoredChunk[] = [];
   /** Chunks of the write currently in progress. */
   #inflight: StoredChunk[] = [];
-  #onWritten: (() => void) | null = null;
+  #onWritten: ((chunks: readonly StoredChunk[]) => void) | null = null;
   #queue: Promise<void> = Promise.resolve();
   #timer: ReturnType<typeof setInterval> | undefined;
   readonly #sessionId: string;
@@ -52,8 +52,12 @@ export class Recorder {
     return this.#store;
   }
 
-  /** Called after every successful write (used to drop the unload spill once it's redundant). */
-  set onWritten(fn: (() => void) | null) {
+  /**
+   * Called after every successful write with the chunks it made durable: drops the unload spill
+   * once it's redundant, and feeds sinks that upload during the session. Never called after
+   * `discard()`, so withdrawn data can't reach a sink through a write that was still in flight.
+   */
+  set onWritten(fn: ((chunks: readonly StoredChunk[]) => void) | null) {
     this.#onWritten = fn;
   }
 
@@ -107,7 +111,7 @@ export class Recorder {
       try {
         await this.#store.write(this.#snapshot(), chunks);
         this.#inflight = [];
-        this.#onWritten?.();
+        this.#notifyWritten(chunks);
       } catch (error) {
         this.#inflight = [];
         this.#pending = [...chunks, ...this.#pending];
@@ -116,6 +120,10 @@ export class Recorder {
     };
     this.#queue = this.#queue.then(run);
     return this.#queue;
+  }
+
+  #notifyWritten(chunks: readonly StoredChunk[]): void {
+    if (!this.#closed) this.#onWritten?.(chunks);
   }
 
   /**

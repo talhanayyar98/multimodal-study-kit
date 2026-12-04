@@ -316,7 +316,7 @@ export function describeFace(r: Resolved): Omit<SensorDisclosure, 'sensorId' | '
   if (r.features.has('iris'))
     records.push('how open your eyes are and where your irises are within your eyes');
   return {
-    title: 'Webcam (face features)',
+    title: 'Webcam',
     summary: `Your camera image is analysed on your device, ${perSecond}. The video is never saved or sent anywhere.`,
     records,
     neverRecords: [

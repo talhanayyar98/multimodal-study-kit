@@ -125,6 +125,34 @@ describe('face sensor (real engine, synthetic camera)', () => {
     ]);
   });
 
+  it('turns the camera off again if the participant withdraws during the permission prompt', async () => {
+    let allow!: (s: MediaStream) => void;
+    const camera = syntheticCamera();
+    vi.spyOn(navigator.mediaDevices, 'getUserMedia').mockReturnValue(
+      new Promise((resolve) => {
+        allow = resolve;
+      }),
+    );
+    const session = await createSession({
+      studyId: 'face-cancel',
+      participantId: 'P1',
+      storage: new MemoryStore(),
+      sensors: [face()],
+      resume: false,
+    });
+    await session.consent({ textVersion: 'v1', granted: ['face'] });
+    const start = session.start();
+    await vi.waitFor(() => {
+      expect(session.sensors[0]?.status).toBe('starting');
+    });
+    await session.withdraw();
+    allow(camera); // Too late: they click "Allow" after withdrawing.
+    await start;
+    await vi.waitFor(() => {
+      expect(camera.getVideoTracks()[0]?.readyState).toBe('ended');
+    });
+  });
+
   it('releases the camera while paused and reopens it on resume', async () => {
     const streams: MediaStream[] = [];
     vi.spyOn(navigator.mediaDevices, 'getUserMedia').mockImplementation(() => {

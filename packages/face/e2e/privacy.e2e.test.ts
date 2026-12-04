@@ -25,50 +25,14 @@ import { chromium, firefox } from 'playwright';
 import type { Browser, BrowserType, LaunchOptions } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { binaryMarkers, imageFindings } from './scan.js';
+
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..');
 const site = join(root, '.e2e-site');
 const clip = join(here, 'fixtures/face.mjpeg');
 const CSP =
   "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self'; media-src 'self' blob: mediastream:; style-src 'self'";
-
-const IMAGE_SIGNATURES: [string, (b: Uint8Array) => boolean][] = [
-  ['JPEG', (b) => indexOfBytes(b, [0xff, 0xd8, 0xff]) >= 0],
-  ['PNG', (b) => indexOfBytes(b, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) >= 0],
-  ['GIF', (b) => indexOfBytes(b, ascii('GIF8')) >= 0],
-  ['WebP', (b) => indexOfBytes(b, ascii('WEBPVP8')) >= 0],
-];
-const IMAGE_TEXT = [/data:image\//i, /\/9j\/4/, /iVBORw0KGgo/, /UklGR[\s\S]{0,8}V0VCUA/];
-
-function ascii(s: string): number[] {
-  return Array.from(new TextEncoder().encode(s));
-}
-
-function indexOfBytes(hay: Uint8Array, needle: number[]): number {
-  outer: for (let i = 0; i + needle.length <= hay.length; i++) {
-    for (let j = 0; j < needle.length; j++) if (hay[i + j] !== needle[j]) continue outer;
-    return i;
-  }
-  return -1;
-}
-
-function imageFindings(label: string, data: Uint8Array | string): string[] {
-  const out: string[] = [];
-  const bytes = typeof data === 'string' ? new TextEncoder().encode(data) : data;
-  for (const [name, test] of IMAGE_SIGNATURES)
-    if (test(bytes)) out.push(`${label}: ${name} signature`);
-  const text =
-    typeof data === 'string' ? data : new TextDecoder('utf-8', { fatal: false }).decode(data);
-  for (const re of IMAGE_TEXT) if (re.test(text)) out.push(`${label}: ${String(re)}`);
-  return out;
-}
-
-/** Every `{__binary}` marker the harness put where a binary value was stored. */
-function binaryMarkers(value: unknown, path = '$'): string[] {
-  if (!value || typeof value !== 'object') return [];
-  if ('__binary' in value) return [`${path}: ${(value as { __binary: string }).__binary}`];
-  return Object.entries(value).flatMap(([k, v]) => binaryMarkers(v, `${path}.${k}`));
-}
 
 interface Logged {
   method: string;

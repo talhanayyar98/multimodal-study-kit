@@ -10,6 +10,7 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { ensureModel } from '../scripts/model.mjs';
 import { ASSET_FILES, MODEL, resolveAssets } from '../src/assets.js';
+import { cameraErrorCode } from '../src/camera.js';
 import { BLOCKED_HOSTS, guardMainThread, guardWorkerScope } from '../src/egress.js';
 import { FACE_VERSION, face } from '../src/index.js';
 import { describeFace, faceStreams, resolveOptions } from '../src/options.js';
@@ -300,5 +301,16 @@ describe('version', () => {
   it('FACE_VERSION matches package.json', () => {
     const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { version: string };
     expect(FACE_VERSION).toBe(pkg.version);
+  });
+});
+
+describe('camera problems', () => {
+  it('have a code, so the interface can say what to do', () => {
+    const code = (name: string, message = '') => cameraErrorCode(new DOMException(message, name));
+    expect(code('NotAllowedError', 'Permission denied')).toBe('permission-denied');
+    expect(code('NotAllowedError', 'Permission denied by system')).toBe('permission-denied-system');
+    expect(code('NotFoundError')).toBe('not-found');
+    expect(code('NotReadableError')).toBe('in-use');
+    expect(cameraErrorCode(new Error('?'))).toBeNull();
   });
 });

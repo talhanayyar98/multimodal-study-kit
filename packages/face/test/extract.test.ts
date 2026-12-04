@@ -7,6 +7,7 @@ import {
   detectLayout,
   eyeFeatures,
   EYE,
+  faceBox,
   headPoseFromMatrix,
   landmarkValues,
   meanLuma,
@@ -192,5 +193,16 @@ describe('misc', () => {
     expect(meanLuma(new Uint8ClampedArray([255, 255, 255, 255, 0, 0, 0, 255]))).toBeCloseTo(0.5, 6);
     expect(meanLuma(new Uint8ClampedArray([0, 255, 0, 255]))).toBeCloseTo(0.7152, 4);
     expect(meanLuma(new Uint8ClampedArray())).toBe(0);
+  });
+});
+
+describe('face box', () => {
+  it('is the centre and width of all points, or null without a face', () => {
+    const p = (x: number, y: number): Point3 => ({ x, y, z: 0 });
+    const [x, y, width] = faceBox([p(0.4, 0.2), p(0.6, 0.5), p(0.5, 0.8)]) ?? [];
+    expect(x).toBeCloseTo(0.5);
+    expect(y).toBeCloseTo(0.5);
+    expect(width).toBeCloseTo(0.2);
+    expect(faceBox([])).toBeNull();
   });
 });

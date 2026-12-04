@@ -19,6 +19,7 @@ import {
   blendshapeScores,
   detectLayout,
   eyeFeatures,
+  faceBox,
   headPoseFromMatrix,
   landmarkValues,
   meanLuma,
@@ -210,12 +211,14 @@ export class Engine {
       face: landmarks !== undefined,
       inferenceMs,
       brightness,
+      box: null,
       blendshapes: null,
       headPose: null,
       iris: null,
       landmarks: null,
     };
     if (!landmarks) return base;
+    base.box = faceBox(landmarks);
 
     if (this.#init.blendshapes) {
       const categories = r.faceBlendshapes[0]?.categories ?? [];

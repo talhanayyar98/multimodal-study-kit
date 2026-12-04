@@ -113,6 +113,7 @@ describe('session in a real browser', () => {
       kind: 'indexeddb',
       write: (r, c, o) => (hang ? new Promise<void>(() => undefined) : inner.write(r, c, o)),
       load: (id) => inner.load(id),
+      list: () => inner.list(),
       chunks: (id, s) => inner.chunks(id, s),
       delete: (id) => inner.delete(id),
       close: () => undefined,
@@ -160,8 +161,8 @@ describe('session in a real browser', () => {
     await nextFrame();
     const before = session.now();
     const t = await session.markOnNextFrame('onset');
-    // The frame's timestamp is at or after the request (some engines round it to the frame start).
-    expect(t).toBeGreaterThanOrEqual(before - 17);
+    // Some engines stamp frames with their start, which can be before the request.
+    expect(t).toBeGreaterThanOrEqual(before);
     expect(t).toBeLessThanOrEqual(session.now());
     await session.end();
     expect((await result).streams['task.markers']?.[0]).toMatchObject({

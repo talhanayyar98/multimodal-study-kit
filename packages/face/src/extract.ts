@@ -246,6 +246,22 @@ export function eyeFeatures(
   return [irisN.x, irisN.y, h, v, openness];
 }
 
+/** `[centre x, centre y, width]` of the face in normalized image coordinates. */
+export function faceBox(landmarks: readonly Point3[]): [number, number, number] | null {
+  if (!landmarks.length) return null;
+  let left = Infinity;
+  let right = -Infinity;
+  let top = Infinity;
+  let bottom = -Infinity;
+  for (const { x, y } of landmarks) {
+    left = Math.min(left, x);
+    right = Math.max(right, x);
+    top = Math.min(top, y);
+    bottom = Math.max(bottom, y);
+  }
+  return [(left + right) / 2, (top + bottom) / 2, right - left];
+}
+
 /** Flattened `[x0, y0, z0, x1, …]` for the given indices (nulls for missing points). */
 export function landmarkValues(
   landmarks: readonly Point3[],

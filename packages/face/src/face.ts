@@ -57,12 +57,15 @@ export function face(options: FaceOptions = {}): FaceSensor {
   let blocked: string[] = [];
   let cameraFormat: CameraFormat | null = null;
   let suspicionNoted = false;
+  /** Where the face was in the latest frame: reported live for framing help, never recorded. */
+  let box: FrameResult['box'] = null;
 
   const note = (text: string) => ctx?.note(text);
 
   const emitResult = (res: FrameResult, t: number, timing: TimingSource) => {
     const c = ctx;
     if (!c || res.failed) return;
+    box = res.box;
     const tProcessed = c.clock.now();
     quality.result(res.face, res.brightness, res.inferenceMs, tProcessed - t, timing);
     c.emit('face.frames', {
@@ -208,6 +211,7 @@ export function face(options: FaceOptions = {}): FaceSensor {
     }
     stream.getVideoTracks()[0]?.addEventListener('ended', () => {
       note('camera track ended (unplugged or permission revoked)');
+      ctx?.reportQuality({ error: 'the camera was disconnected' });
     });
     loopStop = startLoop(v);
   };
@@ -217,6 +221,7 @@ export function face(options: FaceOptions = {}): FaceSensor {
     loopStop = null;
     if (ownsStream) for (const track of stream?.getTracks() ?? []) track.stop();
     stream = null;
+    box = null;
     if (video) video.srcObject = null;
   };
 
@@ -226,7 +231,8 @@ export function face(options: FaceOptions = {}): FaceSensor {
     const t = c.clock.now();
     const row = { t, ...quality.takeWindow(t) };
     c.emit('face.quality', row);
-    c.reportQuality(row);
+    const [x, y, width] = box ?? [null, null, null];
+    c.reportQuality({ ...row, face_x: x, face_y: y, face_width: width });
   };
 
   return {
@@ -276,6 +282,11 @@ export function face(options: FaceOptions = {}): FaceSensor {
       blocked = [];
       // Camera first: the permission prompt is what the participant sees right after consenting.
       await acquire();
+      if (context.signal.aborted) {
+        // Cancelled while the permission prompt was open: don't leave the camera on.
+        release();
+        throw new Error('cancelled');
+      }
       const init: EngineInit = {
         assets: resolveAssets(r.assets, document.baseURI),
         delegate: r.delegate,

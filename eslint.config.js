@@ -1,6 +1,7 @@
 // @ts-check
 import js from '@eslint/js';
 import prettier from 'eslint-config-prettier';
+import reactHooks from 'eslint-plugin-react-hooks';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
@@ -16,6 +17,9 @@ export default defineConfig([
     '**/.test-assets/**',
     '**/.e2e-site/**',
     '**/e2e/fixtures/**',
+    '**/.e2e/**',
+    '**/next-env.d.ts',
+    'apps/demo/public/**',
   ]),
   js.configs.recommended,
   {
@@ -51,7 +55,11 @@ export default defineConfig([
     },
   },
   {
-    files: ['**/*.test.ts', '**/test/**/*.ts'],
+    files: ['packages/react/**/*.tsx', 'apps/demo/**/*.tsx'],
+    extends: [reactHooks.configs.flat['recommended-latest']],
+  },
+  {
+    files: ['**/*.test.ts', '**/*.test.tsx', '**/test/**/*.ts'],
     rules: {
       '@typescript-eslint/explicit-module-boundary-types': 'off',
     },

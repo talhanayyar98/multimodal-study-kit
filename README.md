@@ -5,7 +5,7 @@
 Add webcam face features, pointer movement, keystroke timing, page events and task markers to any web study in a few lines. Everything is recorded on one shared clock and exported as a documented bundle that loads into Python or R in one line.
 
 > [!WARNING]
-> **Pre-alpha, M2 of 5.** These work and are tested on Chromium, Firefox and WebKit: core, the pointer/keyboard/page sensors, the face sensor (MediaPipe, self-hosted, metrics blocked), the zip export and the Python loader. Still to come in M2: the head-pose sign check and face-detection e2e, which wait for a recorded test clip. React bindings arrive in M3. Nothing is published to npm or PyPI yet. The quickstart below is kept true to the code.
+> **Pre-alpha, M3 of 5.** Recording, consent, the React components, uploads, the zip export and the Python loader work and are tested on Chromium, Firefox and WebKit. Still open: checking the sign of the head-pose angles and face detection in CI, which both wait for a recorded test clip. Nothing is published to npm or PyPI yet. The examples below are kept true to the code.
 
 ## Why
 
@@ -15,6 +15,29 @@ Add webcam face features, pointer movement, keystroke timing, page events and ta
 - **Features, not inferences.** The toolkit outputs behavioral features (head pose, blendshape scores, pointer trajectories, keystroke timing). It does **not** infer emotions, engagement or cognitive states. That is a deliberate design and ethics decision ([see below](#ethics-privacy-and-the-law)).
 
 ## Quickstart
+
+### With React
+
+You write the task. `<Study>` adds consent, camera setup, pausing, reloads, saving and leaving the study.
+
+```tsx
+<Study
+  title="Reading study"
+  config={(participantId) => ({
+    studyId: 'reading-2026',
+    participantId,
+    sensors: [page(), pointer(), keyboard(), face()],
+    sinks: [httpSink({ url: 'https://data.example.org' })],
+  })}
+  consent={{ textVersion: 'ethics-v3', information: <Information /> }}
+>
+  <ReadingTask />
+</Study>
+```
+
+See [docs/react.md](docs/react.md) for the whole example, and try it with `pnpm --filter @mmstudykit/demo dev`.
+
+### Without a framework
 
 ```ts
 import { createSession, downloadSink } from '@mmstudykit/core';
@@ -54,6 +77,10 @@ If the page reloads mid-session, `createSession()` returns the same session with
 Call `start()` again and it continues in a new clock segment. [`examples/vanilla`](examples/vanilla)
 is a complete study page that handles this.
 
+To upload sessions instead of downloading them, use `httpSink()` with [the receiver](apps/receiver/README.md) or any server that implements the [upload protocol](spec/upload-protocol.md).
+
+### Analyse the data
+
 ```python
 from mmstudykit import load_session
 s = load_session("session_abc123.zip")
@@ -61,7 +88,7 @@ s.streams["pointer.move"]                                     # pandas DataFrame
 s.markers                                                     # task.markers
 ```
 
-Planned: React bindings (`<ConsentGate>`, `<CameraCheck>`, `<SensorStatus>`, M3), a jsPsych 8 extension and Python `align`/`epochs` (M4). See [PLAN.md §3](PLAN.md#3-public-api-sketch).
+Planned for M4: a jsPsych 8 extension and Python `align`/`epochs`. See [PLAN.md §3](PLAN.md#3-public-api-sketch).
 
 ## What gets recorded, and what never is
 
@@ -83,7 +110,7 @@ Planned: React bindings (`<ConsentGate>`, `<CameraCheck>`, `<SensorStatus>`, M3)
 - **Data minimization by default.** No raw video, no key content, researcher-provided pseudonymous IDs, coarse device info only.
 - **Participant control.** Participants can pause sensing and withdraw at any time. Withdrawal deletes locally buffered data, tells upload sinks to delete what they hold, and leaves only a manifest stub marked `withdrawn`.
 - **Third parties.** The face sensor uses Google's MediaPipe, which runs entirely on-device. MediaPipe Tasks ≥ 1.0 also sends usage metrics to Google by default. The toolkit self-hosts MediaPipe's files and blocks that traffic. An automated end-to-end test, run on the real camera path in Chromium and Firefox, checks that no request goes anywhere you didn't configure. See [docs/face.md](docs/face.md#privacy).
-- **Proof, not promises.** An automated end-to-end test runs a full session and checks that no image data is sent over the network or written to IndexedDB, localStorage or other browser storage.
+- **Proof, not promises.** Automated end-to-end tests run a full study and check that no image data is sent over the network or written to IndexedDB, localStorage or other browser storage.
 
 ## Status
 
@@ -92,7 +119,7 @@ Planned: React bindings (`<ConsentGate>`, `<CameraCheck>`, `<SensorStatus>`, M3)
 | M0: Scaffold, plan, format schema v0                        | ✅ done                                 |
 | M1: Core, pointer/keyboard/page sensors, export             | ✅ done                                 |
 | M2: Face sensor, fake-camera e2e, privacy test              | in progress (waiting for the test clip) |
-| M3: Consent UI, React, demo study, upload sink              |                                         |
+| M3: Consent UI, React, demo study, upload sink              | ✅ done                                 |
 | M4: jsPsych extension, Python align/epochs, researcher view |                                         |
 | M5: Docs site, benchmarks, release v0.1.0                   |                                         |
 
@@ -102,14 +129,17 @@ Planned: React bindings (`<ConsentGate>`, `<CameraCheck>`, `<SensorStatus>`, M3)
 packages/core       @mmstudykit/core: session, clock, consent, streams, recorder, export, sinks
 packages/sensors    @mmstudykit/sensors: pointer, keyboard, page (subpath exports)
 packages/face       @mmstudykit/face: face sensor, self-hosted MediaPipe engine, copy-assets CLI, privacy e2e
+packages/react      @mmstudykit/react: consent, camera check, pause, saving and leaving
+apps/demo           a complete example study (Next.js, static export)
+apps/receiver       a small server that receives sessions
 examples/vanilla    a complete study page without a framework, plus its end-to-end test
-spec/               bundle format: manifest JSON Schema, conventions, shared test fixtures
+spec/               bundle format and upload protocol, with shared test fixtures
 python/mmstudykit   Python loader (load_session)
-docs/               face sensor guide, worker spike results
+docs/               React guide, face sensor guide, worker spike results
 PLAN.md             architecture, API, milestones, risks, open questions
 ```
 
-More packages (`react`, `jspsych`) and apps (`demo`, `receiver`) arrive with their milestones.
+The `jspsych` package arrives with M4.
 
 ## Development
 

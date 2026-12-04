@@ -14,7 +14,10 @@ export async function openCamera(req: {
   const media = (globalThis as { navigator?: { mediaDevices?: Partial<MediaDevices> } }).navigator
     ?.mediaDevices;
   if (!media?.getUserMedia) {
-    throw new Error('camera unavailable: getUserMedia is missing (needs https or localhost)');
+    throw cameraError(
+      'insecure-context',
+      'camera unavailable: getUserMedia is missing (needs https or localhost)',
+    );
   }
   try {
     return await media.getUserMedia({
@@ -27,7 +30,35 @@ export async function openCamera(req: {
       },
     });
   } catch (error) {
-    throw new Error(cameraErrorMessage(error), { cause: error });
+    throw cameraError(cameraErrorCode(error), cameraErrorMessage(error), error);
+  }
+}
+
+/** An error with a `code`, which core passes on so UIs can give specific help. */
+function cameraError(code: string | null, message: string, cause?: unknown): Error {
+  const error = new Error(message, { cause });
+  return code === null ? error : Object.assign(error, { code });
+}
+
+/** See `SensorState.errorCode` in core. */
+export function cameraErrorCode(error: unknown): string | null {
+  const name = error instanceof Error || error instanceof DOMException ? error.name : '';
+  switch (name) {
+    case 'NotAllowedError':
+      // Chromium tells "blocked for this site" apart from "the OS doesn't let the browser use it".
+      return /system/i.test((error as Error).message)
+        ? 'permission-denied-system'
+        : 'permission-denied';
+    case 'SecurityError':
+      return 'permission-denied';
+    case 'NotFoundError':
+    case 'OverconstrainedError':
+      return 'not-found';
+    case 'NotReadableError':
+    case 'AbortError':
+      return 'in-use';
+    default:
+      return null;
   }
 }
 
