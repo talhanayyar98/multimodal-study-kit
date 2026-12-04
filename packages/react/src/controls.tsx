@@ -86,18 +86,22 @@ function SensorProblem({ sensorId }: { sensorId: string }): ReactNode {
  */
 export function PauseControls(): ReactNode {
   const { study, strings } = useStudyContext();
-  const [leaving, setLeaving] = useState(false);
+  /** What they were doing when they asked to leave. */
+  const [leaving, setLeaving] = useState<'running' | 'paused' | null>(null);
   const camera = study.sensors.some((s) => s.hasPreview && s.status === 'running');
+  // The question covers the task, so nothing is recorded, and the task waits, until it's answered.
+  const askToLeave = () => {
+    setLeaving(study.state === 'paused' ? 'paused' : 'running');
+    study.pause();
+  };
+  const stay = () => {
+    setLeaving(null);
+    if (leaving === 'running') study.resume();
+  };
   return (
     <div className="mmsk mmsk-controls">
       <Button onClick={study.pause}>{strings.pause}</Button>
-      <Button
-        onClick={() => {
-          setLeaving(true);
-        }}
-      >
-        {strings.leave}
-      </Button>
+      <Button onClick={askToLeave}>{strings.leave}</Button>
       {study.state === 'paused' && !leaving && (
         <Dialog
           title={strings.pausedTitle}
@@ -107,13 +111,7 @@ export function PauseControls(): ReactNode {
               <Button kind="primary" onClick={study.resume}>
                 {strings.continue}
               </Button>
-              <Button
-                onClick={() => {
-                  setLeaving(true);
-                }}
-              >
-                {strings.leave}
-              </Button>
+              <Button onClick={askToLeave}>{strings.leave}</Button>
             </>
           }
         >
@@ -123,17 +121,10 @@ export function PauseControls(): ReactNode {
       {leaving && (
         <Dialog
           title={strings.leaveTitle}
-          onClose={() => {
-            setLeaving(false);
-          }}
+          onClose={stay}
           actions={
             <>
-              <Button
-                kind="primary"
-                onClick={() => {
-                  setLeaving(false);
-                }}
-              >
+              <Button kind="primary" onClick={stay}>
                 {strings.leaveCancel}
               </Button>
               <Button kind="danger" onClick={study.withdraw}>

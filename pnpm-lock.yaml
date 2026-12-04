@@ -179,6 +179,9 @@ catalogs:
     '@fontsource-variable/atkinson-hyperlegible-next':
       specifier: 5.3.0
       version: 5.3.0
+    '@jspsych/plugin-html-keyboard-response':
+      specifier: 2.2.0
+      version: 2.2.0
     '@mediapipe/tasks-vision':
       specifier: 1.2.3
       version: 1.2.3
@@ -221,6 +224,9 @@ catalogs:
     fflate:
       specifier: 0.8.3
       version: 0.8.3
+    jspsych:
+      specifier: 8.4.0
+      version: 8.4.0
     next:
       specifier: 16.5.0
       version: 16.5.0
@@ -298,6 +304,9 @@ importers:
       '@mmstudykit/sensors':
         specifier: workspace:*
         version: link:../../packages/sensors
+      fflate:
+        specifier: 'catalog:'
+        version: 0.8.3
       next:
         specifier: 'catalog:'
         version: 16.5.0(@babel/core@7.29.17)(@types/node@24.19.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -332,9 +341,6 @@ importers:
       express:
         specifier: 'catalog:'
         version: 5.3.0
-      fflate:
-        specifier: 'catalog:'
-        version: 0.8.3
       playwright:
         specifier: 'catalog:'
         version: 1.65.1
@@ -363,6 +369,39 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.2
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vite:
+        specifier: 'catalog:'
+        version: 8.3.8(@types/node@24.19.2)(esbuild@0.28.2)
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.0(@types/node@24.19.2)(@vitest/browser-playwright@5.1.0)(@vitest/ui@5.1.0)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2))
+
+  examples/jspsych:
+    devDependencies:
+      '@jspsych/plugin-html-keyboard-response':
+        specifier: 'catalog:'
+        version: 2.2.0(jspsych@8.4.0)
+      '@mmstudykit/jspsych':
+        specifier: workspace:*
+        version: link:../../packages/jspsych
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.2
+      ajv:
+        specifier: 'catalog:'
+        version: 8.20.0
+      fflate:
+        specifier: 'catalog:'
+        version: 0.8.3
+      jspsych:
+        specifier: 'catalog:'
+        version: 8.4.0
+      playwright:
+        specifier: 'catalog:'
+        version: 1.65.1
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -459,6 +498,64 @@ importers:
       fflate:
         specifier: 'catalog:'
         version: 0.8.3
+      playwright:
+        specifier: 'catalog:'
+        version: 1.65.1
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vite:
+        specifier: 'catalog:'
+        version: 8.3.8(@types/node@24.19.2)(esbuild@0.28.2)
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.0(@types/node@24.19.2)(@vitest/browser-playwright@5.1.0)(@vitest/ui@5.1.0)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2))
+
+  packages/jspsych:
+    dependencies:
+      '@mmstudykit/react':
+        specifier: workspace:^
+        version: link:../react
+      react:
+        specifier: ^18.2.0 || ^19.0.0
+        version: 19.3.1
+      react-dom:
+        specifier: ^18.2.0 || ^19.0.0
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@jspsych/plugin-html-keyboard-response':
+        specifier: 'catalog:'
+        version: 2.2.0(jspsych@8.4.0)
+      '@mmstudykit/core':
+        specifier: workspace:*
+        version: link:../core
+      '@mmstudykit/face':
+        specifier: workspace:*
+        version: link:../face
+      '@mmstudykit/sensors':
+        specifier: workspace:*
+        version: link:../sensors
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.2
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: 'catalog:'
+        version: 19.3.0(@types/react@19.3.3)
+      '@vitest/browser-playwright':
+        specifier: 'catalog:'
+        version: 5.1.0(playwright@1.65.1)(vite@8.3.8(@types/node@24.19.2)(esbuild@0.28.2))(vitest@5.1.0)
+      axe-core:
+        specifier: 'catalog:'
+        version: 4.14.1
+      esbuild:
+        specifier: 'catalog:'
+        version: 0.28.2
+      jspsych:
+        specifier: 'catalog:'
+        version: 8.4.0
       playwright:
         specifier: 'catalog:'
         version: 1.65.1
@@ -1024,6 +1121,11 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
+  '@jspsych/plugin-html-keyboard-response@2.2.0':
+    resolution: {integrity: sha512-xuNbZH4QNuERMIg2+tHZ0KDpn/TZFXjmUa23zSl2iEmNGp1DNMhOZGlzR4lyavcFeq5qudpr3ZS4AlrlMS0Gdg==}
+    peerDependencies:
+      jspsych: '>=7.1.0'
+
   '@keyv/bigmap@1.3.1':
     resolution: {integrity: sha512-WbzE9sdmQtKy8vrNPa9BRnwZh5UF4s1KTmSK0KUVLo3eff5BlQNNWDnFOouNpKfPKDnms9xynJjsMYjMaT/aFQ==}
     engines: {node: '>= 18'}
@@ -1483,6 +1585,10 @@ packages:
     resolution: {integrity: sha512-Izi8RQcffqCeNVgFigKli1ssklIbpHnCYc6AknXGYoB6grJqyeby7jv12JUQgmTAnIDnbck1uxksT4dzN3PWBA==}
     engines: {node: '>=12'}
 
+  auto-bind@4.0.0:
+    resolution: {integrity: sha512-Hdw8qdNiqdJ8LqT0iK0sVzkFbzg6fhnQqqfWhBDxcHZvU75+B+ayzTy8x+k5Ix0Y92XOhOUlx74ps+bA6BeYMQ==}
+    engines: {node: '>=8'}
+
   axe-core@4.14.1:
     resolution: {integrity: sha512-FHfa+lmNjQZfJz1q8wKqIDwC6DExcHt/pkjNQb09a3NPjCKg2rhu5qb2S4r76ASyFNNtuFooJpZe37OgudVGtQ==}
     engines: {node: '>=4'}
@@ -1858,6 +1964,9 @@ packages:
     engines: {node: '>=6'}
     hasBin: true
 
+  jspsych@8.4.0:
+    resolution: {integrity: sha512-wZfvw+mIgxDAmOGoJQSOQc4LEkJI/VmulGaHQoVQQapPUEHYZVCRcZzYTqPgK3o6IVfXlBx7pfa5ARQ+/TjI6g==}
+
   keyv@5.6.0:
     resolution: {integrity: sha512-CYDD3SOtsHtyXeEORYRx2qBtpDJFjRTGXUtmNEMGyzYOKj1TE3tycdlho7kA1Ufx9OYWZzg52QFBGALTirzDSw==}
 
@@ -2120,6 +2229,9 @@ packages:
     resolution: {integrity: sha512-jd3COkaKVgGUW+ZHyEHCG9bH7RoaaiWuMgzsIBjUMVjLAaWGWpoUAVwljVvBHxRu/2qEHnadLGZrkutYUBPQJA==}
     engines: {node: '>=0.6'}
 
+  random-words@1.3.0:
+    resolution: {integrity: sha512-brwCGe+DN9DqZrAQVNj1Tct1Lody6GrYL/7uei5wfjeQdacFyFd2h/51LNlOoBMzIKMS9xohuL4+wlF/z1g/xg==}
+
   range-parser@1.3.0:
     resolution: {integrity: sha512-hek2mFQpPuI4E1BBKrSto+BU3e3x4xuarsbiwr3+lf7p44juvFMV0XFWQAP3xUyqXA4RrXLIoaSUGbSt056ZMw==}
     engines: {node: '>= 0.6'}
@@ -2155,6 +2267,9 @@ packages:
 
   scheduler@0.28.0:
     resolution: {integrity: sha512-juorfCmIkIw8tT+p5BXSm6PJjQF/ycEYmKyzURCIt/RaZIhL+PulbQ9Yu2z1HdOJDdqDTlxA1+xKBmHXJsczAw==}
+
+  seedrandom@3.0.5:
+    resolution: {integrity: sha512-8OwmbklUNzwezjGInmZ+2clQmExQPvomqjL7LFqOYqtmuxRgQYqOD3mHaU+MvZn5FLUeVxVfQjwLZW/n/JFuqg==}
 
   semver@6.3.2:
     resolution: {integrity: sha512-GYrCADwpu6yV5OAvchkQ27Z5wwMxWAEMg5NNWjyHh/5DboFFqbdbvYNIvZouQpxXyeMPoTOh0vdPYKlf0ZswdQ==}
@@ -2277,6 +2392,10 @@ packages:
   type-check@0.4.0:
     resolution: {integrity: sha512-XleUoc9uwGXqjWwXaUTZAmzMcFZ5858QA2vvx1Ur5xIcixXIP+8LnFDgRplU30us6teqdlskFfu+ae4K79Ooew==}
     engines: {node: '>= 0.8.0'}
+
+  type-fest@2.19.0:
+    resolution: {integrity: sha512-RAH822pAdBgcNMAfWnCBU3CFZcfZ/i1eZjwFU/dsLKumyuuP3niueg2UAukXYF0E2AAoc82ZSSf9J0WQBinzHA==}
+    engines: {node: '>=12.20'}
 
   type-is@2.1.0:
     resolution: {integrity: sha512-faYHw0anBbc/kWF3zFTEnxSFOAGUX9GFbOBthvDdLsIlEoWOFOtS0zgCiQYwIskL9iGXZL3kAXD8OoZ4GmMATA==}
@@ -2838,6 +2957,10 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
 
+  '@jspsych/plugin-html-keyboard-response@2.2.0(jspsych@8.4.0)':
+    dependencies:
+      jspsych: 8.4.0
+
   '@keyv/bigmap@1.3.1(keyv@5.6.0)':
     dependencies:
       hashery: 1.5.1
@@ -3253,6 +3376,8 @@ snapshots:
 
   assertion-error@2.0.1: {}
 
+  auto-bind@4.0.0: {}
+
   axe-core@4.14.1: {}
 
   balanced-match@4.0.4: {}
@@ -3657,6 +3782,13 @@ snapshots:
 
   json5@2.2.3: {}
 
+  jspsych@8.4.0:
+    dependencies:
+      auto-bind: 4.0.0
+      random-words: 1.3.0
+      seedrandom: 3.0.5
+      type-fest: 2.19.0
+
   keyv@5.6.0:
     dependencies:
       '@keyv/serialize': 1.1.1
@@ -3872,6 +4004,10 @@ snapshots:
       es-define-property: 1.0.1
       side-channel: 1.1.1
 
+  random-words@1.3.0:
+    dependencies:
+      seedrandom: 3.0.5
+
   range-parser@1.3.0: {}
 
   raw-body@3.0.2:
@@ -3925,6 +4061,8 @@ snapshots:
   safer-buffer@2.1.2: {}
 
   scheduler@0.28.0: {}
+
+  seedrandom@3.0.5: {}
 
   semver@6.3.2: {}
 
@@ -4078,6 +4216,8 @@ snapshots:
   type-check@0.4.0:
     dependencies:
       prelude-ls: 1.2.1
+
+  type-fest@2.19.0: {}
 
   type-is@2.1.0:
     dependencies:

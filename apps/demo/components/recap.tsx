@@ -6,6 +6,8 @@ import Link from 'next/link';
 import { useState } from 'react';
 import type { PointerEvent, ReactNode } from 'react';
 
+import { finished } from '../lib/finished';
+
 /** At least half a second each, so a steady 15 frames per second looks steady. */
 const BIN_MS = 500;
 const MAX_BINS = 90;
@@ -77,17 +79,20 @@ export const recapSink: Sink = {
     for await (const part of file?.read() ?? [])
       for (const line of part.text.split('\n'))
         if (line) markers.push(JSON.parse(line) as { t: number; name: string });
+    const zip = await bundleToZip(bundle);
+    finished.zip = new File([zip], `${bundle.folderName}.zip`);
     latest = {
       durationMs,
       rows,
       markers,
-      url: URL.createObjectURL(await bundleToZip(bundle)),
+      url: URL.createObjectURL(zip),
       filename: `${bundle.folderName}.zip`,
     };
   },
   onWithdraw() {
     if (latest) URL.revokeObjectURL(latest.url);
     latest = null;
+    finished.zip = null;
     return Promise.resolve();
   },
 };
@@ -110,6 +115,11 @@ export function Recap(): ReactNode {
           : 'Your answers are saved. You can close this page.'}
       </p>
       {data && <Timeline data={data} />}
+      {data && (
+        <p>
+          <Link href="/view/">See it as a researcher</Link>
+        </p>
+      )}
       <p>
         <Link href="/">Back to the start page</Link>
       </p>

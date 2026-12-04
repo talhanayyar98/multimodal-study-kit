@@ -3,8 +3,8 @@
 >>> from mmstudykit import load_session
 >>> s = load_session("session_abc123.zip")       # doctest: +SKIP
 >>> s.streams["pointer.move"]                    # doctest: +SKIP
-
-Pre-alpha. ``align`` and ``epochs`` arrive in M4.
+>>> s.align("face.headpose", rate_hz=30)         # doctest: +SKIP
+>>> s.epochs("trial", (-500, 3000), "face.headpose", rate_hz=30)  # doctest: +SKIP
 """
 
 from __future__ import annotations

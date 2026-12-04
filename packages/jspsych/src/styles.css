@@ -1,0 +1,14 @@
+/* --- Above a jsPsych experiment --- */
+
+@layer mmsk {
+  /* The bar has to stick to the page, not to a wrapper of its own height. */
+  .mmsk-jspsych {
+    display: contents;
+  }
+
+  /* jsPsych's page is a column in which screens would shrink to their text. */
+  .mmsk-jspsych > .mmsk {
+    flex: none;
+    width: 100%;
+  }
+}

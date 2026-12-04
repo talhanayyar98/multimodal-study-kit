@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Arrows</title>
+    <link rel="stylesheet" href="lib/jspsych.css" />
+    <link rel="stylesheet" href="lib/mmstudykit.css" />
+    <script src="lib/jspsych.js"></script>
+    <script src="lib/plugin-html-keyboard-response.js"></script>
+    <script src="lib/mmstudykit.js"></script>
+  </head>
+  <body>
+    <script>
+      const jsPsych = initJsPsych({
+        extensions: [{ type: mmsk.StudyExtension }],
+        // Runs after everything is saved, e.g. to send people back to Prolific:
+        // on_finish: () => { location.href = 'https://app.prolific.com/submissions/complete?cc=…'; },
+      });
+
+      const consent = {
+        type: mmsk.ConsentTrial,
+        title: 'Arrows',
+        text_version: 'example-1',
+        information: `
+          <p>You’ll see rows of arrows and press a key for the one in the middle. It takes about a
+          minute. You can pause or leave at any time.</p>
+          <p>We record your answers and how fast you give them. This is an example: your data stays
+          on this computer, as a file in your downloads.</p>`,
+        statements: ['I have read this page, and I take part voluntarily.'],
+        config: (participantId) => ({
+          studyId: 'arrows-example',
+          participantId,
+          sensors: [mmsk.page(), mmsk.pointer(), mmsk.keyboard()],
+          sinks: [mmsk.downloadSink()],
+        }),
+      };
+
+      const instructions = {
+        type: jsPsychHtmlKeyboardResponse,
+        stimulus: `
+          <p>Look at the <strong>middle</strong> arrow.</p>
+          <p>If it points left, press <kbd>F</kbd>. If it points right, press <kbd>J</kbd>.</p>
+          <p>Be as fast as you can. Press the <kbd>space bar</kbd> to start.</p>`,
+        choices: [' '],
+      };
+
+      const arrows = {
+        timeline: [
+          {
+            type: jsPsychHtmlKeyboardResponse,
+            stimulus: '<p style="font-size: 4rem">+</p>',
+            choices: 'NO_KEYS',
+            trial_duration: 500,
+            record_data: false,
+          },
+          {
+            type: jsPsychHtmlKeyboardResponse,
+            stimulus: () =>
+              `<p style="font-size: 4rem">${jsPsych.evaluateTimelineVariable('row')}</p>`,
+            choices: ['f', 'j'],
+            data: {
+              task: 'arrows',
+              condition: jsPsych.timelineVariable('condition'),
+              answer: jsPsych.timelineVariable('answer'),
+            },
+            on_finish: (data) => {
+              data.correct = data.response === data.answer;
+            },
+          },
+        ],
+        timeline_variables: [
+          { row: '←←←←←', condition: 'same', answer: 'f' },
+          { row: '→→→→→', condition: 'same', answer: 'j' },
+          { row: '→→←→→', condition: 'different', answer: 'f' },
+          { row: '←←→←←', condition: 'different', answer: 'j' },
+        ],
+        repetitions: 4,
+        randomize_order: true,
+      };
+
+      jsPsych.run({
+        extensions: [{ type: mmsk.StudyExtension }], // Marks every trial below.
+        timeline: [consent, instructions, arrows],
+      });
+    </script>
+  </body>
+</html>

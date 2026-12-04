@@ -1,6 +1,6 @@
 /**
  * The whole demo, end to end: the exported site under its strict Content-Security-Policy, the
- * participant's way through it, and uploads to the real receiver.
+ * participant's way through it, uploads to the real receiver, and the researcher view.
  *
  * Also the privacy guarantee for a complete study (PLAN.md §5): nothing contacts another server,
  * no picture is stored or uploaded, and nothing typed is in the data.
@@ -23,6 +23,7 @@ import { schemaErrors } from '../../../packages/core/test/helpers.js';
 import { binaryMarkers, imageFindings, storedData } from '../../../packages/face/e2e/scan.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const fixtures = join(root, '../../spec/fixtures');
 const dataDir = mkdtempSync(join(tmpdir(), 'mmsk-demo-'));
 let server: Server;
 let origin: string;
@@ -237,6 +238,14 @@ describe.each(engines)('demo study ($name)', ({ type, camera, launch }) => {
       expect(imageFindings(path, text)).toEqual([]);
       expect(text).not.toMatch(/zebra|worms/);
     }
+
+    await page.getByRole('link', { name: 'See it as a researcher' }).click();
+    await title('demo').waitFor();
+    await page
+      .getByText(camera ? 'No face found: once' : 'Not allowed by the participant: camera')
+      .waitFor();
+    await expect.poll(() => page.locator('td', { hasText: 'question_shown' }).count()).toBe(3);
+    await accessible(page);
     expect(escaped).toEqual([]);
     expect(problems).toEqual([]);
   });
@@ -258,6 +267,86 @@ describe.each(engines)('demo study ($name)', ({ type, camera, launch }) => {
     expect(Object.entries(received()).map(([path, text]) => [dirname(path), text])).toEqual([
       ['.withdrawn', ''],
     ]);
+    expect(problems).toEqual([]);
+  });
+
+  it('opens a folder of recordings, and nothing leaves the browser', async () => {
+    await open('/view/');
+    await accessible(page);
+    await page.locator('input[webkitdirectory]').setInputFiles(fixtures);
+    await title('P001').waitFor();
+    await page.getByText('Not allowed by the participant: camera').waitFor();
+    await accessible(page);
+
+    // From a row of the data to that moment.
+    const now = page.locator('figcaption');
+    await page.getByRole('button', { name: 'Show 4210.9 on the timeline' }).click();
+    await expect.poll(() => now.textContent()).toBe('0:04.2 after response');
+    // Zoom in on a part by dragging, and scroll on from there.
+    const plot = page.locator('.plot').last();
+    const drag = async (from: number, to: number) => {
+      const box = await plot.boundingBox();
+      if (!box) throw new Error('no timeline');
+      await page.mouse.move(box.x + from * box.width, box.y + 9);
+      await page.mouse.down();
+      await page.mouse.move(box.x + to * box.width, box.y + 9, { steps: 3 });
+      await page.mouse.up();
+    };
+    const ticks = () => page.locator('.ticks span').allTextContents();
+    expect(await ticks()).toEqual(['0:00', '0:01', '0:02', '0:03', '0:04', '0:05']);
+    await drag(0.19, 0.41);
+    await expect
+      .poll(ticks)
+      .toEqual(['0:01.000', '0:01.200', '0:01.400', '0:01.600', '0:01.800', '0:02.000']);
+    await page.locator('.scroller').evaluate((el) => {
+      el.scrollLeft += el.clientWidth;
+    });
+    await expect.poll(async () => (await ticks())[0]).toBe('0:02.200');
+    await page.setViewportSize({ width: 500, height: 800 });
+    await expect.poll(async () => (await ticks())[0]).toBe('0:02.200');
+    // The same without a mouse.
+    await page.getByRole('button', { name: 'Show everything' }).press('Enter');
+    await page.getByLabel('Moment').press('Home');
+    await expect.poll(() => now.textContent()).toBe('0:00.0 ');
+    await accessible(page);
+
+    // More measures.
+    await page.getByLabel('More measures').selectOption('pointer.move:y');
+    await button('Add to timeline').click();
+    await button('Remove pointer.move y').click();
+    await expect.poll(() => button('Remove pointer.move y').count()).toBe(0);
+
+    await page.getByRole('combobox', { name: 'Recording' }).selectOption({ index: 1 });
+    await title('P002').waitFor();
+    await page.getByText('their data was deleted').waitFor();
+
+    // The message is visible wherever they are on the page, and what was open stays open.
+    const photo = { name: 'photo.zip', mimeType: 'application/zip', buffer: Buffer.from('no') };
+    await page.locator('input[accept]').setInputFiles(photo);
+    const message = page.getByText('photo.zip is damaged');
+    await message.waitFor();
+    await page.locator('.viewer').evaluate((el) => {
+      el.style.paddingBottom = '2000px'; // Like a recording with a long page.
+      scrollTo(0, 0);
+    });
+    const box = await message.boundingBox();
+    expect(box && box.y + box.height).toBeLessThanOrEqual(800);
+    await title('P002').waitFor();
+    await accessible(page);
+    // The next recording replaces the message.
+    await page.locator('input[webkitdirectory]').setInputFiles(fixtures);
+    await title('P001').waitFor();
+    await expect.poll(() => message.count()).toBe(0);
+
+    // Playwright can only drop real files in Chromium.
+    if (type === chromium) {
+      const cdp = await page.context().newCDPSession(page);
+      const data = { items: [], files: [join(fixtures, 'withdrawn')], dragOperationsMask: 1 };
+      for (const event of ['dragEnter', 'dragOver', 'drop'] as const)
+        await cdp.send('Input.dispatchDragEvent', { type: event, x: 5, y: 5, data });
+      await title('P002').waitFor();
+    }
+    expect(escaped).toEqual([]);
     expect(problems).toEqual([]);
   });
 

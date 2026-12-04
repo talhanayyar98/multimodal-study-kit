@@ -11,11 +11,12 @@ allowBuilds:
   esbuild: false
 
 # One place for tool and shared dependency versions; packages reference them as "catalog:".
-# Versions checked against the npm registry on 2026-11-15, M3 additions on 2026-12-04 (PLAN.md §10).
+# Versions checked against the npm registry on 2026-11-15, M3 and M4 additions on 2026-12-04 (PLAN.md §10).
 catalog:
   '@eslint/js': 10.0.1
   # Exact pin: the metrics-blocking audit (PLAN.md §0.1, Q3) applies to this build. Re-audit on bump.
   '@mediapipe/tasks-vision': 1.2.3
+  '@jspsych/plugin-html-keyboard-response': 2.2.0
   '@fontsource-variable/atkinson-hyperlegible-next': 5.3.0
   '@types/express': 5.0.6
   '@types/node': 24.19.2
@@ -30,6 +31,7 @@ catalog:
   eslint-plugin-react-hooks: 7.1.1
   express: 5.3.0
   fflate: 0.8.3
+  jspsych: 8.4.0
   next: 16.5.0
   playwright: 1.65.1
   prettier: 3.10.1

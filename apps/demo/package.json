@@ -19,6 +19,7 @@
     "@mmstudykit/face": "workspace:*",
     "@mmstudykit/react": "workspace:*",
     "@mmstudykit/sensors": "workspace:*",
+    "fflate": "catalog:",
     "next": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:"
@@ -32,7 +33,6 @@
     "ajv": "catalog:",
     "axe-core": "catalog:",
     "express": "catalog:",
-    "fflate": "catalog:",
     "playwright": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",

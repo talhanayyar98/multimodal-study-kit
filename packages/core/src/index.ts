@@ -6,6 +6,8 @@
 export { createSession, isValidId, Session, SessionStateError } from './session.js';
 export type {
   EndResult,
+  MarkerSource,
+  MarkOptions,
   SessionConfig,
   SessionEvents,
   SessionState,

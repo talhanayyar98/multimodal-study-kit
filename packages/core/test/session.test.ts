@@ -86,13 +86,16 @@ function setup(overrides: Partial<SessionConfig> = {}) {
 }
 
 describe('session lifecycle', () => {
-  it('never stamps a frame marker before the moment it was requested', async () => {
+  it.each([
+    ['before the marker was requested', -12],
+    ['ahead of the clock', 0.24],
+  ])('keeps markers in order when a frame’s time is %s', async (_, offset) => {
     const { time, config } = setup();
     const session = await createSession(config);
     await session.consent({ textVersion: 'v1', granted: [] });
     await session.start();
     time.advance(100);
-    const frameStart = time.perf - 12;
+    const frameStart = time.perf + offset;
     vi.stubGlobal('requestAnimationFrame', (callback: (ts: number) => void) => {
       queueMicrotask(() => {
         callback(frameStart);
@@ -101,9 +104,30 @@ describe('session lifecycle', () => {
     try {
       const clicked = session.mark('answer');
       expect(await session.markOnNextFrame('question_shown')).toBe(clicked);
+      expect(session.mark('next')).toBe(clicked);
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it('marks a moment that has passed, but never the future', async () => {
+    const { time, capture, config } = setup();
+    const session = await createSession(config);
+    await session.consent({ textVersion: 'v1', granted: [] });
+    await session.start();
+    time.advance(10);
+    const shown = await session.nextFrame();
+    time.advance(30);
+    session.mark('answered');
+    expect(session.mark('trial', { rt: 30 }, { t: shown, source: 'jspsych' })).toBe(10);
+    expect(() => session.mark('x', {}, { t: 41 })).toThrow(RangeError);
+    expect(() => session.mark('x', {}, { t: Number.NaN })).toThrow(RangeError);
+    await session.end();
+    const rows = (capture.files[0]?.['streams/task.markers.jsonl'] ?? '').trim().split('\n');
+    expect(rows.map((r) => JSON.parse(r) as unknown)).toEqual([
+      { t: 10, name: 'trial', source: 'jspsych', data: { rt: 30 } },
+      { t: 40, name: 'answered', source: 'api', data: null },
+    ]);
   });
 
   it('records only consented sensors and exports a schema-valid bundle', async () => {

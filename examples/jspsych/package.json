@@ -1,0 +1,27 @@
+{
+  "name": "@mmstudykit/example-jspsych",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A jsPsych reaction time task in one HTML file, recorded with multimodal-study-kit.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "pnpm run build && vite preview",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "clean": "rm -rf dist"
+  },
+  "devDependencies": {
+    "@jspsych/plugin-html-keyboard-response": "catalog:",
+    "@mmstudykit/jspsych": "workspace:*",
+    "@types/node": "catalog:",
+    "ajv": "catalog:",
+    "fflate": "catalog:",
+    "jspsych": "catalog:",
+    "playwright": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}
