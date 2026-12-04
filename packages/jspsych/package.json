@@ -1,0 +1,56 @@
+{
+  "name": "@mmstudykit/jspsych",
+  "version": "0.0.0",
+  "description": "jsPsych 8 extension and consent trial for multimodal-study-kit, also as one file for script tags.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
+  "unpkg": "dist/mmstudykit.js",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./styles.css": "./dist/mmstudykit.css",
+    "./mmstudykit.js": "./dist/mmstudykit.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node scripts/bundle.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "clean": "rm -rf dist"
+  },
+  "peerDependencies": {
+    "@mmstudykit/core": "workspace:^",
+    "jspsych": "^8.0.0"
+  },
+  "dependencies": {
+    "@mmstudykit/react": "workspace:^",
+    "react": "^18.2.0 || ^19.0.0",
+    "react-dom": "^18.2.0 || ^19.0.0"
+  },
+  "devDependencies": {
+    "@jspsych/plugin-html-keyboard-response": "catalog:",
+    "@mmstudykit/core": "workspace:*",
+    "@mmstudykit/face": "workspace:*",
+    "@mmstudykit/sensors": "workspace:*",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitest/browser-playwright": "catalog:",
+    "axe-core": "catalog:",
+    "esbuild": "catalog:",
+    "jspsych": "catalog:",
+    "playwright": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

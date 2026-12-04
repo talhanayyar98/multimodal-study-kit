@@ -55,7 +55,7 @@ export default defineConfig([
     },
   },
   {
-    files: ['packages/react/**/*.tsx', 'apps/demo/**/*.tsx'],
+    files: ['packages/{react,jspsych}/**/*.tsx', 'apps/demo/**/*.tsx'],
     extends: [reactHooks.configs.flat['recommended-latest']],
   },
   {
