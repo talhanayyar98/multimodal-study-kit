@@ -1,6 +1,6 @@
 # PLAN — multimodal-study-kit (working name)
 
-> Status: **M1 done**, 2026-11-15 (see [§11 M1](#m1--core-and-simple-sensors) for what shipped and how it differs from this plan). Decisions on Q1, Q2, Q4 and Q6 are recorded in [§12](#12-open-questions); Q3, Q5, Q7 and Q8 are due before M2.
+> Status: **M3 done**, 2026-12-04. From M2, the head-pose sign check and the face-detection e2e still wait for the recorded clip (Q5). See [§11](#11-milestones-refined). Every open question in [§12](#12-open-questions) is decided.
 > This plan covers architecture, the public API (what a researcher's code looks like), the refined milestones, risks, and the questions that need answers before M1.
 > Everything marked _verified_ was checked against current packages or docs on 2026-11-15 (see [§13 Verification log](#13-verification-log)). Everything else is a design proposal.
 
@@ -57,18 +57,18 @@ Most of the brief stands. These are the changes I'm proposing, roughly in order 
 
 ### 2.1 Packages
 
-| Path                | npm / PyPI name¹      | Contents                                                                                                                                                                                             | Runtime deps                           |
-| ------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| `packages/core`     | `@mmstudykit/core`    | Session lifecycle, clock, stream registry, markers, consent model and enforcement, recorder (memory → IndexedDB), resume, manifest, CSV/JSONL encoders, sinks (download zip, HTTP), sensor interface | `fflate` (zip, ~8 kB gz, tree-shaken)  |
-| `packages/sensors`  | `@mmstudykit/sensors` | `pointer`, `keyboard`, `page` sensors via subpath exports (`@mmstudykit/sensors/pointer`, …)                                                                                                         | none (peer: core)                      |
-| `packages/face`     | `@mmstudykit/face`    | Face sensor on MediaPipe FaceLandmarker, worker and main-thread pipelines, feature extractors, quality metrics, asset helper                                                                         | `@mediapipe/tasks-vision` (peer: core) |
-| `packages/react`    | `@mmstudykit/react`   | `StudySessionProvider`, `useStudySession`, `useSensorQuality`, `<ConsentGate>`, `<CameraCheck>`, `<SensorStatus>`, `<PauseControls>`                                                                 | none (peers: react, core)              |
-| `packages/jspsych`  | `@mmstudykit/jspsych` | jsPsych 8 extension, consent trial, ESM plus IIFE/CDN build                                                                                                                                          | none (peers: jspsych, core)            |
-| `python/mmstudykit` | `mmstudykit` (PyPI)   | `load_session`, `align`, `epochs`, typed                                                                                                                                                             | `pandas`, `numpy`                      |
-| `apps/demo`         | private               | Next.js demo study and researcher view (static export)                                                                                                                                               | next, react                            |
-| `apps/receiver`     | private               | Reference upload receiver that implements `spec/upload-protocol.md`                                                                                                                                  | express                                |
-| `spec/`             | n/a                   | Bundle format spec, JSON Schema, upload protocol, **shared conformance fixtures** used by both TS and Python tests                                                                                   | n/a                                    |
-| `docs/`             | n/a                   | Docs site (M5)                                                                                                                                                                                       | n/a                                    |
+| Path                | npm / PyPI name¹      | Contents                                                                                                                                                                                             | Runtime deps                                                                              |
+| ------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `packages/core`     | `@mmstudykit/core`    | Session lifecycle, clock, stream registry, markers, consent model and enforcement, recorder (memory → IndexedDB), resume, manifest, CSV/JSONL encoders, sinks (download zip, HTTP), sensor interface | `fflate` (zip, ~8 kB gz, tree-shaken)                                                     |
+| `packages/sensors`  | `@mmstudykit/sensors` | `pointer`, `keyboard`, `page` sensors via subpath exports (`@mmstudykit/sensors/pointer`, …)                                                                                                         | none (peer: core)                                                                         |
+| `packages/face`     | `@mmstudykit/face`    | Face sensor on MediaPipe FaceLandmarker, worker and main-thread pipelines, feature extractors, quality metrics, asset helper                                                                         | `@mediapipe/tasks-vision` exactly 1.2.3, bundled into the self-hosted assets (peer: core) |
+| `packages/react`    | `@mmstudykit/react`   | `<Study>` and its parts: `StudySessionProvider`, `useStudySession`, `useSensorQuality`, `<ConsentGate>`, `<CameraCheck>`, `<StudyBar>` (`<SensorStatus>`, `<PauseControls>`)                         | none (peers: react, core)                                                                 |
+| `packages/jspsych`  | `@mmstudykit/jspsych` | jsPsych 8 extension, consent trial, ESM plus IIFE/CDN build                                                                                                                                          | none (peers: jspsych, core)                                                               |
+| `python/mmstudykit` | `mmstudykit` (PyPI)   | `load_session`, `align`, `epochs`, typed                                                                                                                                                             | `pandas`, `numpy`                                                                         |
+| `apps/demo`         | private               | Next.js demo study and researcher view (static export)                                                                                                                                               | next, react                                                                               |
+| `apps/receiver`     | private               | Reference upload receiver that implements `spec/upload-protocol.md`                                                                                                                                  | express                                                                                   |
+| `spec/`             | n/a                   | Bundle format spec, JSON Schema, upload protocol, **shared conformance fixtures** used by both TS and Python tests                                                                                   | n/a                                                                                       |
+| `docs/`             | n/a                   | Docs site (M5)                                                                                                                                                                                       | n/a                                                                                       |
 
 ¹ Confirmed 2026-11-15: the npm scope `@mmstudykit` and the PyPI name `mmstudykit` are both unclaimed. → [Q1](#12-open-questions)
 
@@ -127,7 +127,7 @@ Dependency direction: `sensors`, `face`, `react` and `jspsych` → `core`. Nothi
 **Markers**
 
 - `session.mark(name, data?)` timestamps at call time and returns `t`.
-- `session.markOnNextFrame(name, data?)` resolves with the next `requestAnimationFrame` timestamp, which approximates frame onset. Use it for stimulus onsets.
+- `session.markOnNextFrame(name, data?)` resolves with the next `requestAnimationFrame` timestamp, which approximates frame onset. Use it for stimulus onsets. The marker is never earlier than the call: browsers stamp a frame with its start, which can be before the click handler that rendered the stimulus (seen in Firefox).
 - Markers go to `task.markers.jsonl`.
 
 **Recorder**
@@ -139,13 +139,14 @@ Dependency direction: `sensors`, `face`, `react` and `jspsych` → `core`. Nothi
 - **Unload spill (M1).** The IndexedDB spec aborts unfinished transactions when a document unloads, so a flush started in `pagehide` is not reliable. On `pagehide`, `visibilitychange→hidden` and `freeze`, the session also writes every unsaved chunk (in flight, pending and freshly cut) to `sessionStorage`, which is synchronous and survives a reload in the same tab. On resume, the chunks that the record's sequence numbers show were never committed are merged. The spill is removed once IndexedDB confirms a write. A crash (as opposed to an orderly unload) can still lose up to one flush interval.
 - **Single writer (M1).** Each page holds a random writer token, and the store checks it inside the write transaction. Resuming takes the session over, and an older page still holding it (for example one restored from the back/forward cache in a multi-page study) gets `SupersededError` on its next write. That page stops recording and moves to `superseded`.
 
-**Sinks** get the final bundle (`onEnd`) and withdrawal (`onWithdraw`). Chunk delivery during the session (`onChunk`) is deferred to M3 with `httpSink`, where its retry semantics get designed together.
+**Sinks** get newly saved rows while the session records (`onProgress`), the final bundle (`onEnd`) and withdrawal (`onWithdraw`).
 
 - A bundle's files are read lazily from the store, so a sink must read them inside `onEnd`. Afterwards they throw rather than silently returning nothing.
-- Local data is deleted only once every sink has succeeded (or never, with `keepLocalData`). If a sink fails, `end()` reports it and `session.exportBundle()` still works.
+- Local data is deleted only once every sink has succeeded (or never, with `keepLocalData`). If a sink fails, `end()` reports it, `session.retryDelivery()` tries again (also after a reload), and `session.exportBundle()` still works. `listStoredSessions()` finds data that was left behind on a device.
+- A withdrawal that a sink couldn't confirm stays pending. Calling `withdraw()` again retries it.
 
 - `downloadSink()` builds the zip at the end by **streaming** chunks out of IndexedDB through `fflate`, so memory stays bounded.
-- `httpSink()` uploads chunks during the session (crash-tolerant, idempotent chunk IDs, retry with backoff) and uploads the manifest at the end.
+- `httpSink()` uploads numbered parts during the session and the manifest at the end. The server answers with the parts it's missing, so lost requests and reloads resolve themselves ([§6.5](#65-upload-protocol-m3)).
 
 **Sensor** is a plain object implementing the interface in [§3.6](#36-extension-point-for-sensor-authors-and-future-gaze-module). Sensors declare their streams up front, because consent text and the manifest both depend on them, and they receive a `SensorContext` with `clock`, `emit`, `reportQuality`, and an `AbortSignal`.
 
@@ -206,21 +207,22 @@ session.on('quality', (q) => console.log(q.face?.effectiveFps, q.face?.facePrese
 ### 3.2 React
 
 ```tsx
-<StudySessionProvider session={session}>
-  <ConsentGate textVersion="ethics-2026-017-v3" declined={<ThanksAnyway />}>
-    <CameraCheck minFacePresentRatio={0.9} onPass={() => setStep('task')} />
-    <SensorStatus /> {/* live fps / face present / brightness / paused */}
-    <PauseControls /> {/* pause, resume, withdraw with confirmation */}
-    <ReadingTask />
-  </ConsentGate>
-</StudySessionProvider>;
+<Study
+  title="Reading study"
+  config={(participantId) => ({ studyId: 'reading-2026', participantId, sensors, sinks })}
+  consent={{ textVersion: 'ethics-v3', information: <Information /> }}
+>
+  <ReadingTask />
+</Study>;
 
 function ReadingTask() {
-  const { markOnNextFrame } = useStudySession();
+  const { markOnNextFrame, finish } = useStudySession();
   useEffect(() => void markOnNextFrame('passage_shown', { passage: 1 }), []);
   /* … */
 }
 ```
+
+`<Study>` is made of parts that also work on their own. See [docs/react.md](docs/react.md).
 
 ### 3.3 jsPsych 8
 
@@ -257,7 +259,7 @@ s.epochs(marker="stimulus_onset", window=(-500, 3000), streams=["face.headpose"]
 
 `session.describe()` returns structured data plus default English text, generated from the actual configuration:
 
-> **Webcam (face features), 15 times per second.** Your camera image is analysed on your device. Video is never saved or sent. We record head orientation and 52 facial-movement scores. We do **not** record your face image or a full face mesh.
+> **Webcam, 15 times per second.** Your camera image is analysed on your device. Video is never saved or sent. We record head orientation and 52 facial-movement scores. We do **not** record your face image or a full face mesh.
 > **Keyboard timing.** We record when keys are pressed and released and the type of key (letter, digit, space, …). We do **not** record which keys or what you type. Password fields are never recorded.
 
 Researchers can override or translate the text. The manifest records the version and hash of what was shown.
@@ -398,14 +400,15 @@ All but full landmarks fit easily. Full landmarks need opt-in, streaming export,
 
 ### 6.5 Upload protocol (M3)
 
-`spec/upload-protocol.md` defines:
+[`spec/upload-protocol.md`](spec/upload-protocol.md) defines three requests:
 
-- `PUT /sessions/{id}/chunks/{stream}/{seq}`, idempotent.
-- `PUT /sessions/{id}/manifest`.
-- `DELETE /sessions/{id}`, for withdrawal.
-- Auth is a bearer token or a signed per-session upload token issued by the researcher's backend.
+- `POST /sessions/{id}/parts`: numbered parts of the streams, in any order and as often as needed.
+- `PUT /sessions/{id}/manifest`: a checkpoint while recording, then the final manifest. The server answers `409` with the parts it doesn't have yet.
+- `DELETE /sessions/{id}`: the participant withdrew. Later uploads get `410`.
 
-Any server can implement it. `apps/receiver` is the reference. Possible later sinks: JATOS (`jatos.uploadResultFile`), Pavlovia.
+The client adds whatever headers the researcher configures, such as a bearer token or a short-lived token from their own backend. Any server can implement the protocol, and `apps/receiver` is the reference. Possible later sinks: JATOS (`jatos.uploadResultFile`), Pavlovia.
+
+_Changed from the first draft:_ one request per chunk became one request for many parts, because a session has a chunk per stream every 2 s.
 
 ### 6.6 XDF / Lab Streaming Layer (stretch)
 
@@ -447,6 +450,25 @@ Streams already carry what XDF stream headers need: name, type, channel labels a
 
 **Metrics endpoint.** See [§0.1](#0-where-this-plan-departs-from-the-brief) and [Q3](#12-open-questions).
 
+### 7.1 As built (M2)
+
+User-facing details are in [docs/face.md](docs/face.md); the measurements are in [docs/face-worker.md](docs/face-worker.md).
+
+- **Engine location.** A classic worker with the standard wasm loader is the default. The spike showed module workers need the `_module_` wasm (otherwise `ModuleFactory not set`), and main thread, classic and module (with the `_module_` wasm) all run in Chromium, Firefox and WebKit. The main thread is the fallback. The CPU delegate is the default: GPU loses headless everywhere, and real-GPU numbers are pending (`spike --headed`).
+- **MediaPipe never enters the app bundle.** The engine (MediaPipe + extractors + egress guard) is pre-bundled with esbuild into `mmsk-face-worker.js` (IIFE) and `mmsk-face-engine.js` (ESM). Both are served from the self-hosted assets folder and loaded only at `start()`, i.e. after consent. The sensor code in the app is small and needs no bundler configuration.
+- **Assets.** `mmstudykit-face copy-assets <dir>` writes the bundles, the matching wasm from the installed `@mediapipe/tasks-vision` (and refuses a version mismatch), and the model, checked against its pinned SHA-256. It also writes an integrity manifest. The engine verifies the model's SHA-256 again in the browser when WebCrypto is available. **The model isn't vendored**: no licence statement could be extracted from the model cards (`.task` contains none), so it's downloaded on the researcher's machine or CI instead. Participants never contact Google either way. Revisit if the Apache-2.0 status is confirmed.
+- **Egress.** In the worker, `fetch` only reaches the model and wasm URLs, `importScripts` only the loader, and `XMLHttpRequest`/`WebSocket`/`EventSource` are disabled. On the main-thread fallback, only `odml.pa.googleapis.com` is denied. Blocked attempts are counted in the manifest.
+- **Streams.** A new `face.frames` stream has one row per processed frame, with or without a face: `t_processed`, `face`, `inference_ms`, `brightness` and the timing source. "No face" and "not processed" are therefore distinguishable, and the feature streams only have rows for frames with a face.
+- **Iris features** are computed in pixel space and are rotation-invariant: position along the eye-corner axis, offset from it, and lid openness. The thesis prototype computed them in normalized coordinates, which are anisotropic for 4:3 frames.
+- **Head pose:** R = R_y·R_x·R_z. The matrix storage order is detected from the data (the translation's position), because the `Matrix` type only says "flattened". The **sign convention is not yet verified**: that needs the recorded clip.
+- **Lessons from the thesis prototype.** It was read only; nothing was copied.
+  - One serial engine queue, because the wasm aborts on concurrent init or on `close()` during a detect.
+  - 2D-canvas normalization of frames, because Continuity Camera frames crashed the importer.
+  - Strictly increasing timestamps.
+  - Rebuild once with the other delegate after an abort.
+  - TFLite `INFO:` and glog lines are filtered in the worker scope only; the host page's console is never patched.
+- **Camera.** Only the delivered width, height and frame rate are recorded. `getSettings()` also returns `deviceId`/`groupId`, which are dropped. The camera is released on `pause()` and reopened on `resume()`.
+
 ---
 
 ## 8. Browser support (expected; confirmed in M2 / M5)
@@ -487,27 +509,31 @@ CI notes:
 
 All versions were checked on npm and PyPI on 2026-11-15. Each runtime dependency is justified here, and any new one also goes in its commit message.
 
-| Tool / dep                                 | Version                  | Why                                                                                                         |
-| ------------------------------------------ | ------------------------ | ----------------------------------------------------------------------------------------------------------- |
-| Node                                       | 24 LTS                   | Vitest 5 needs ^22.12 or ^24; ESLint 10 needs ≥ 20.19                                                       |
-| pnpm (workspaces, catalogs)                | 12.21.0                  | Workspace linking; `catalog:` keeps dev-tool versions in one place                                          |
-| Turborepo                                  | 2.11                     | Task graph + caching (brief). At five packages, `pnpm -r` would also do; Turbo earns its keep in CI caching |
-| TypeScript                                 | **6.0.3**                | Not 7.0: typescript-eslint peer range is `<6.1.0` (§0.12)                                                   |
-| ESLint + typescript-eslint + @eslint/js    | 10.15 / 8.72 / 10.0      | Type-aware linting (flat config)                                                                            |
-| eslint-config-prettier, Prettier           | 10.1 / 3.10              | Formatting owned by Prettier                                                                                |
-| Vitest + Vite                              | 5.1 / 8.3                | Unit tests; Vite is a required peer of Vitest 5                                                             |
-| ajv (dev)                                  | 8.20                     | Validate fixtures/manifests against the JSON Schema in tests                                                |
-| fflate (core, M1)                          | 0.8.3                    | Streaming zip; small, MIT, tree-shakable. Entry mtime pinned (see §13)                                      |
-| IndexedDB wrapper                          | none                     | ~100-line internal wrapper; we need few operations. (`idb` is the fallback if this grows)                   |
-| @mediapipe/tasks-vision (face, M2)         | 1.2.x                    | FaceLandmarker (Apache-2.0); see Q3 re version                                                              |
-| Playwright + @vitest/browser-playwright    | 1.65.1 / 5.1.0           | Vitest browser mode on Chromium/Firefox/WebKit with trusted input (M1); example e2e (M1); fake camera (M2)  |
-| Next.js / React (demo, peers)              | 16.4 / 19.3              | Demo app (brief); static export so it can be hosted like a real study                                       |
-| Express (receiver, M3)                     | 5.x                      | Familiar, readable reference server                                                                         |
-| uPlot (demo researcher view, M4)           | tbd                      | Fast canvas time-series plots for ~10⁵–10⁶ points; MIT, ~50 kB. Final pick in M4                            |
-| Changesets (M5)                            | 3.0                      | Versioning/changelogs (brief)                                                                               |
-| Python: numpy, pandas / hatchling / pytest | ≥1.26, ≥2.2 / 1.33 / 9.x | Loader; `requires-python >= 3.11` (3.10 reached end-of-life in Oct 2026)                                    |
-| Python dev: mypy, pandas-stubs             | 2.4 / 3.1                | `mypy --strict` over the loader and tests (§9)                                                              |
-| Library build                              | `tsc`                    | Enough for ESM + `.d.ts` now. Re-evaluate in M2 (worker bundling) and M4 (IIFE): `tsdown`/`tsup` or esbuild |
+| Tool / dep                                 | Version                  | Why                                                                                                                                                    |
+| ------------------------------------------ | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Node                                       | 24 LTS                   | Vitest 5 needs ^22.12 or ^24; ESLint 10 needs ≥ 20.19                                                                                                  |
+| pnpm (workspaces, catalogs)                | 12.21.0                  | Workspace linking; `catalog:` keeps dev-tool versions in one place                                                                                     |
+| Turborepo                                  | 2.11                     | Task graph + caching (brief). At five packages, `pnpm -r` would also do; Turbo earns its keep in CI caching                                            |
+| TypeScript                                 | **6.0.3**                | Not 7.0: typescript-eslint peer range is `<6.1.0` (§0.12)                                                                                              |
+| ESLint + typescript-eslint + @eslint/js    | 10.15 / 8.72 / 10.0      | Type-aware linting (flat config)                                                                                                                       |
+| eslint-config-prettier, Prettier           | 10.1 / 3.10              | Formatting owned by Prettier                                                                                                                           |
+| Vitest + Vite                              | 5.1 / 8.3                | Unit tests; Vite is a required peer of Vitest 5                                                                                                        |
+| ajv (dev)                                  | 8.20                     | Validate fixtures/manifests against the JSON Schema in tests                                                                                           |
+| fflate (core, M1)                          | 0.8.3                    | Streaming zip; small, MIT, tree-shakable. Entry mtime pinned (see §13)                                                                                 |
+| @mediapipe/tasks-vision (face, M2)         | **1.2.3 exact**          | FaceLandmarker (Apache-2.0). Exact pin: the metrics audit (Q3) applies to this build; re-audit on any bump                                             |
+| esbuild (face, dev, M2)                    | 0.28.2                   | Bundles the engine into self-hostable worker/ESM assets and the CLI (MIT). pnpm keeps its install script blocked; the platform binary works without it |
+| IndexedDB wrapper                          | none                     | ~100-line internal wrapper; we need few operations. (`idb` is the fallback if this grows)                                                              |
+| Playwright + @vitest/browser-playwright    | 1.65.1 / 5.1.0           | Vitest browser mode on Chromium/Firefox/WebKit with trusted input (M1); example e2e (M1); fake camera (M2)                                             |
+| Next.js / React (demo, peers)              | 16.5 / 19.3              | Demo app (brief); static export so it can be hosted like a real study. `@mmstudykit/react` also accepts React 18.2                                     |
+| axe-core (dev, M3)                         | 4.14                     | Accessibility checks of every participant screen (MPL-2.0, tests only)                                                                                 |
+| eslint-plugin-react-hooks (dev, M3)        | 7.1                      | React's own lint rules                                                                                                                                 |
+| Atkinson Hyperlegible Next (demo, M3)      | 5.3                      | Self-hosted font made for readability (OFL-1.1). Only the demo uses it                                                                                 |
+| Express (receiver, M3)                     | 5.3                      | Familiar, readable reference server                                                                                                                    |
+| uPlot (demo researcher view, M4)           | tbd                      | Fast canvas time-series plots for ~10⁵–10⁶ points; MIT, ~50 kB. Final pick in M4                                                                       |
+| Changesets (M5)                            | 3.0                      | Versioning/changelogs (brief)                                                                                                                          |
+| Python: numpy, pandas / hatchling / pytest | ≥1.26, ≥2.2 / 1.33 / 9.x | Loader; `requires-python >= 3.11` (3.10 reached end-of-life in Oct 2026)                                                                               |
+| Python dev: mypy, pandas-stubs             | 2.4 / 3.1                | `mypy --strict` over the loader and tests (§9)                                                                                                         |
+| Library build                              | `tsc`                    | Enough for ESM + `.d.ts` now. Re-evaluate in M2 (worker bundling) and M4 (IIFE): `tsdown`/`tsup` or esbuild                                            |
 
 No GPL or AGPL dependencies (WebGazer is GPL and is not used). M5 adds a CI licence check.
 
@@ -559,10 +585,8 @@ Changes from the plan, found while building:
 
 Known limitations, carried forward:
 
-- Data left in IndexedDB when an `end()` sink fails, or when a different participant ID takes over a tab, is kept but has no recovery or cleanup API yet. That's planned for M3, alongside `httpSink`.
 - AOI geometry is re-measured on resize, DOM mutations, element scroll and AOI or body size changes. A purely positional shift with none of those (rare) is missed until the next trigger.
 - If `consent()` fails to persist (for example, storage is full), it rejects and the app has to retry.
-- The vanilla e2e runs on Chromium only. Firefox and WebKit are covered by the browser-mode tests, and full-flow e2e on them comes with M2/M3.
 
 ### M2 — Face sensor
 
@@ -575,6 +599,29 @@ Known limitations, carried forward:
 
 **Done when:** CI runs the face pipeline on a checked-in clip and proves no image data and no unexpected origins.
 
+**Status (2026-11-15): everything except the clip-dependent parts.** Done:
+
+- worker spike and decision ([docs/face-worker.md](docs/face-worker.md))
+- egress guards
+- `copy-assets` with integrity checks
+- extractors (math unit-tested, including both matrix layouts and anisotropic frames)
+- rVFC timing with fallback
+- `face.frames` and `face.quality`
+- landmarks opt-in, and the camera released on pause
+- the privacy e2e: real camera path (Chrome fake device, Firefox fake streams), strict CSP, network and storage scans, decompressed-bundle scan, negative controls
+- the MJPEG fixture converter, which uses installed Chrome, so no ffmpeg is needed
+
+Tests: face 51 (33 Node, 15 browser across 3 engines, 3 e2e).
+
+**Waiting for the clip:**
+
+- convert it with `node packages/face/scripts/make-face-fixture.mjs <video>` and check it in
+- the e2e then asserts face detection automatically (face-present ratio, blendshape rows)
+- verify the head-pose sign convention against the recorded turns and document it in docs/face.md
+- spike numbers with a face present
+
+Main-thread overhead numbers move to M5 benchmarks.
+
 ### M3 — Consent UI, React and demo
 
 - Consent UI pieces and the consent record (text hash, version, per-sensor decisions, opt-ins).
@@ -583,6 +630,34 @@ Known limitations, carried forward:
 - Next.js demo, statically exported: consent → camera check (live quality) → reading task → quiz (markers) → end/download.
 - `httpSink`, `spec/upload-protocol.md`, and the Express receiver, including withdrawal deletion.
 - Privacy test extended to the full demo.
+
+**Status: done (2026-12-04).** `apps/demo/test/study.test.ts` takes a participant through the exported site in Chromium, Firefox and WebKit, under its strict CSP, and uploads to the real receiver. It covers:
+
+- the whole study, from consent to the stored bundle
+- the privacy scan: no other server is contacted, no picture is stored or uploaded, and nothing typed is in the data
+- leaving after a reload, which deletes the data on the device and the server
+- a server that can't be reached when the study ends
+- accessibility checks (axe) on the screens along the way
+
+Playwright has no fake camera for WebKit, so there the participant doesn't allow the camera.
+
+Tests: core 151, sensors 60, face 65, React 41, demo 9, receiver 6, vanilla example 1. `pnpm roundtrip` also loads a session that went through the receiver.
+
+Changes from the plan, found while building:
+
+- **One component, `<Study>`, instead of a set to assemble.** The parts are still exported.
+- **The same light colours for everyone.** Following the device's dark mode would show participants different screens.
+- **No live hints during the task** ("look at the screen"), because they would change the behaviour being measured. A camera that stops is mentioned quietly in the bar, and the task stays on screen.
+- **Pausing covers the task**, so nobody reads on unrecorded.
+- **The face sensor now fails early and lets go of the camera.** The first CI run on Linux showed that MediaPipe needs WebGL even on the CPU, and only finds out at the first frame. A browser without WebGL is now recognised before the camera prompt. One that only lacks it in workers falls back to the main thread. The camera also goes off if someone pauses or leaves while it's still opening, and a camera that never shows a picture counts as a problem after 10 s.
+- **Frame markers can't precede their call** (§2.3). The Firefox run showed a question "appearing" before the click that brought it up.
+
+Known limitations:
+
+- After a reload, the recording continues, but the task starts from its first step unless the study saves its own progress.
+- The instructions for unblocking a camera follow each browser's current menus and need a look when those change.
+- Safari with a real camera hasn't been tested yet, on the Mac or the iPad.
+- CI runs the face sensor in Chromium and Firefox. Playwright's WebKit for Linux can't play its video reliably, so WebKit is covered on a Mac only.
 
 ### M4 — Ecosystem
 
@@ -606,34 +681,37 @@ Decided 2026-11-15:
 
 1. **Name and scope: keep `@mmstudykit/*` (npm) and `mmstudykit` (PyPI).** Checked on 2026-11-15: `registry.npmjs.org/-/org/mmstudykit/user` returns `Scope not found` (the same endpoint returns 200 for existing user and org scopes), there are no packages under the scope, and `pypi.org/pypi/mmstudykit/json` returns 404. _Action for the maintainer:_ create the free npm org `mmstudykit` so the scope can't be taken before the first publish. PyPI can't reserve a name without an upload, so that waits for M5.
 2. **License: Apache-2.0.** No longer provisional. _Action for the maintainer:_ check the university's IP policy before the repo goes public.
-3. _Open, due before M2:_ **MediaPipe metrics.**
-   - (a) _(recommended)_ Use 1.2.x, block in the worker plus CSP, and enforce it with the e2e test.
-   - (b) Pin `0.10.35`, which has no logger but gets no future fixes.
-   - (c) Allow it and add a line to the consent disclosure.
+3. **MediaPipe metrics: block them** (decided 2026-11-15). Use 1.2.x. Re-checked on 2026-11-15: 1.2.3 (latest) and the 1.2.4 nightly both still create the metrics logger unconditionally for every task. `enableLogging` appears in `vision.d.ts` but doesn't exist in the bundle at runtime. The logger sends with the global `fetch` and disables itself after the first failed send. The face worker's `fetch` only allows the configured asset URLs. The main-thread fallback denies only the metrics endpoint, so the host app's own `fetch` is untouched. The docs give a CSP `connect-src`, and the privacy e2e asserts that no request goes to an unexpected origin.
 4. **Package consolidation: accepted.** One `@mmstudykit/sensors` package with subpath exports. The consent model and its enforcement live in `core`; the consent UI ships with `react` and `jspsych`.
-5. _Open, due before M2:_ **Test video.** Can you record a 5–10 s clip of your own face (a few head turns, a smile, a blink, a moment out of frame) and agree to it being public in the repo? Otherwise I'll look for CC0 or CC-BY footage with a clear release.
+5. **Test video: the maintainer records their own clip** (decided 2026-11-15) and agrees to it being public in the repo. Until it exists, the pipeline is tested with synthetic frames and result fixtures, and the CI face e2e and head-pose convention check wait for it.
 6. **First real deployment: the maintainer's own Next.js/React app.** The milestone order stays as it is: React and the demo in M3, jsPsych in M4.
-7. _Open, due before M2:_ **Mobile.** Is face sensing on phones in scope for v0.1, or desktop/laptop (plus iPad) first?
-8. _Open, due before M2:_ **Thesis repo.** If you'd like me to look at your earlier FaceMesh + iris implementation for lessons learned, what's the path?
+7. **Mobile: desktop + iPad first** (decided 2026-11-15). The target is the last two major versions of Chrome, Edge and Firefox, plus Safari ≥ 17 on macOS and iPadOS. Phones are best-effort: documented, not tested in CI.
+8. **Thesis repo: reviewed for lessons learned** (decided 2026-11-15). It was read only; nothing is copied verbatim. What carried over is noted in [§7](#7-face-sensor-plan).
 
 ---
 
 ## 13. Verification log
 
-| Claim                                                                                                                           | Source (checked 2026-11-15)                                                                                                                                    |
-| ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| MediaPipe 1.x metrics POST to `odml.pa.googleapis.com/v1/log` every 60 s, no option to disable; stops after first failed send   | `@mediapipe/tasks-vision@1.2.3` `vision_bundle.mjs` + README "Privacy Notice" (last modified 2026-06-05); absent in `0.10.35`, present since `1.0.0`           |
-| FaceLandmarker options, `detectForVideo`, result types, blendshape mirroring note, `useModule` loader, module-worker fallback   | `@mediapipe/tasks-vision@1.2.3` `vision.d.ts` and bundle                                                                                                       |
-| jsPsych extension interface                                                                                                     | `jspsych@8.4.0` `dist/index.d.ts`                                                                                                                              |
-| rVFC support (Chrome 83, Safari 15.4, Firefox 132); `captureTime` optional/WebRTC-oriented                                      | web.dev rVFC article; MDN; Mozilla bug 1908245                                                                                                                 |
-| `performance.now()` coarsening (Chrome 100 µs / 5 µs isolated; Firefox, Safari ~1 ms)                                           | Chrome developer blog "Aligning timers with cross origin isolation restrictions"; MDN `Performance.now()`                                                      |
-| `getCoalescedEvents` in Safari 18.2+                                                                                            | MDN compat data; WebKit bug 210454                                                                                                                             |
-| Chrome fake capture accepts `.y4m` and `.mjpeg`                                                                                 | Chromium `media_switches.cc`; WebdriverIO camera service docs                                                                                                  |
-| typescript-eslint peer `typescript >=4.8.4 <6.1.0`; TS 7.0 stable, 7.1 beta                                                     | `npm view typescript-eslint@8.72.2 peerDependencies`; npm dist-tags; TypeScript 7.0 announcement                                                               |
-| Vitest 5 requires Node ^22.12/^24 and Vite (non-optional peer)                                                                  | `npm view vitest@5.1.0 engines peerDependencies peerDependenciesMeta`                                                                                          |
-| pandas 3.1 requires Python ≥ 3.11; numpy 2.5 ≥ 3.12                                                                             | PyPI JSON API                                                                                                                                                  |
-| Unloading a document force-closes its IndexedDB connections, aborting unfinished transactions                                   | IndexedDB 3.0 "close a database connection" (forced flag); reproduced by the M1 e2e test before the spill fix                                                  |
-| fflate builds zip DOS timestamps from `new Date(mtime ?? Date.now())` with local-time getters                                   | `fflate@0.8.3` `esm/browser.js` (`getFullYear() - 1980` …)                                                                                                     |
-| Vitest 5 browser mode: `browser: { enabled, provider: playwright(), instances }`, `test.projects`; `vitest/browser` `userEvent` | `vitest@5.1.0` and `@vitest/browser@5.1.0` type definitions; Playwright 1.65.1 browsers (Chromium 159, Firefox 159, WebKit 27.2)                               |
-| pandas reads `0`/`1` into nullable `boolean` via `Int64`; `keep_default_na=False, na_values=['']` keeps `"NA"` a string         | pandas 3.1.1, exercised by `python/mmstudykit/tests`                                                                                                           |
-| EU AI Act Art. 5(1)(f) prohibition; Annex III; Art. 50(3); amended in 2026                                                      | Regulation (EU) 2024/1689; secondary sources on the 2026 Digital Omnibus. Final wording to be checked against the consolidated text before the README is final |
+| Claim                                                                                                                                                            | Source (checked 2026-11-15)                                                                                                                                    |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| MediaPipe 1.x metrics POST to `odml.pa.googleapis.com/v1/log` every 60 s, no option to disable; stops after first failed send                                    | `@mediapipe/tasks-vision@1.2.3` `vision_bundle.mjs` + README "Privacy Notice" (last modified 2026-06-05); absent in `0.10.35`, present since `1.0.0`           |
+| FaceLandmarker options, `detectForVideo`, result types, blendshape mirroring note, `useModule` loader, module-worker fallback                                    | `@mediapipe/tasks-vision@1.2.3` `vision.d.ts` and bundle                                                                                                       |
+| jsPsych extension interface                                                                                                                                      | `jspsych@8.4.0` `dist/index.d.ts`                                                                                                                              |
+| rVFC support (Chrome 83, Safari 15.4, Firefox 132); `captureTime` optional/WebRTC-oriented                                                                       | web.dev rVFC article; MDN; Mozilla bug 1908245                                                                                                                 |
+| `performance.now()` coarsening (Chrome 100 µs / 5 µs isolated; Firefox, Safari ~1 ms)                                                                            | Chrome developer blog "Aligning timers with cross origin isolation restrictions"; MDN `Performance.now()`                                                      |
+| `getCoalescedEvents` in Safari 18.2+                                                                                                                             | MDN compat data; WebKit bug 210454                                                                                                                             |
+| Chrome fake capture accepts `.y4m` and `.mjpeg`                                                                                                                  | Chromium `media_switches.cc`; WebdriverIO camera service docs                                                                                                  |
+| typescript-eslint peer `typescript >=4.8.4 <6.1.0`; TS 7.0 stable, 7.1 beta                                                                                      | `npm view typescript-eslint@8.72.2 peerDependencies`; npm dist-tags; TypeScript 7.0 announcement                                                               |
+| Vitest 5 requires Node ^22.12/^24 and Vite (non-optional peer)                                                                                                   | `npm view vitest@5.1.0 engines peerDependencies peerDependenciesMeta`                                                                                          |
+| pandas 3.1 requires Python ≥ 3.11; numpy 2.5 ≥ 3.12                                                                                                              | PyPI JSON API                                                                                                                                                  |
+| Unloading a document force-closes its IndexedDB connections, aborting unfinished transactions                                                                    | IndexedDB 3.0 "close a database connection" (forced flag); reproduced by the M1 e2e test before the spill fix                                                  |
+| fflate builds zip DOS timestamps from `new Date(mtime ?? Date.now())` with local-time getters                                                                    | `fflate@0.8.3` `esm/browser.js` (`getFullYear() - 1980` …)                                                                                                     |
+| Vitest 5 browser mode: `browser: { enabled, provider: playwright(), instances }`, `test.projects`; `vitest/browser` `userEvent`                                  | `vitest@5.1.0` and `@vitest/browser@5.1.0` type definitions; Playwright 1.65.1 browsers (Chromium 159, Firefox 159, WebKit 27.2)                               |
+| pandas reads `0`/`1` into nullable `boolean` via `Int64`; `keep_default_na=False, na_values=['']` keeps `"NA"` a string                                          | pandas 3.1.1, exercised by `python/mmstudykit/tests`                                                                                                           |
+| MediaPipe 1.2.3 and 1.2.4-rc.20261114 still create the metrics logger unconditionally; `enableLogging` exists only in the .d.ts; transport is global `fetch`     | `npm pack` of both versions; `vision_bundle.mjs` (`new Nh` → `new xh`, `vh.send` uses `fetch`)                                                                 |
+| Module workers need the `useModule` wasm (`ModuleFactory not set` otherwise); rVFC fires for detached `<video>`; WebKit reports `captureTime` for canvas streams | Worker spike, Playwright 1.65.1: Chromium 159, Firefox 159, WebKit 27.2 ([docs/face-worker.md](docs/face-worker.md))                                           |
+| Chrome's fake capture plays concatenated-JPEG MJPEG at 30 fps at the file's resolution, with rVFC `captureTime` on every frame                                   | Probe with `--use-file-for-fake-video-capture` (Chromium 159)                                                                                                  |
+| `@mediapipe/tasks-vision` ships no LICENSE file (only `"license": "Apache-2.0"`) and its `exports` hides `package.json`                                          | Package contents and `package.json` of 1.2.3                                                                                                                   |
+| FaceLandmarker model float16/1: SHA-256 `64184e22…c9ff`, 3,758,596 bytes, unchanged since at least 2026-07                                                       | Download on 2026-11-15 matches the maintainer's July copy                                                                                                      |
+| Vite lists public files at server start (assets created later return 404)                                                                                        | Reproduced with the face browser tests; fixed by preparing assets before Vitest starts                                                                         |
+| EU AI Act Art. 5(1)(f) prohibition; Annex III; Art. 50(3); amended in 2026                                                                                       | Regulation (EU) 2024/1689; secondary sources on the 2026 Digital Omnibus. Final wording to be checked against the consolidated text before the README is final |

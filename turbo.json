@@ -4,7 +4,8 @@
     "build": {
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", "!**/*.test.ts", "!test/**"],
-      "outputs": ["dist/**"]
+      "env": ["NEXT_PUBLIC_UPLOAD_URL"],
+      "outputs": ["dist/**", "out/**"]
     },
     "typecheck": {
       "dependsOn": ["^build"],

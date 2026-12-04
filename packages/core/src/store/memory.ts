@@ -47,6 +47,10 @@ export class MemoryStore implements ChunkStore {
     return Promise.resolve(record ? structuredClone(record) : undefined);
   }
 
+  list(): Promise<SessionRecord[]> {
+    return Promise.resolve([...this.#records.values()].map((r) => structuredClone(r)));
+  }
+
   async *chunks(sessionId: string, stream: string): AsyncIterable<StoredChunk> {
     const list = this.#chunks.get(sessionId)?.get(stream) ?? [];
     for (const chunk of [...list]) {

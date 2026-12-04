@@ -1,0 +1,240 @@
+:root {
+  --ink: #17251e;
+  --muted: #4d5f55;
+  --paper: #f5f8f4;
+  --line: #b9c9be;
+  --accent: #0a5c43;
+  --data: #14875e;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  color-scheme: light;
+  font-family: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+  font-size: 1.125rem;
+  line-height: 1.55;
+  margin: 0;
+}
+
+/* Give the study's own screens the same paper. */
+.mmsk {
+  --mmsk-accent: var(--accent);
+}
+
+a {
+  color: var(--accent);
+  text-underline-offset: 0.2em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+h1 {
+  font-size: clamp(1.75rem, 5vw, 2.25rem);
+  letter-spacing: -0.015em;
+  line-height: 1.15;
+  margin: 0 0 1rem;
+  text-wrap: balance;
+}
+
+h1:focus {
+  outline: none;
+}
+
+.quiet {
+  color: var(--muted);
+  font-size: 1rem;
+}
+
+.call {
+  background: var(--accent);
+  border: 2px solid var(--accent);
+  border-radius: 0.5rem;
+  color: #fff;
+  cursor: pointer;
+  display: inline-block;
+  font: inherit;
+  font-weight: 600;
+  min-height: 3rem;
+  padding: 0.5rem 1.25rem;
+  text-decoration: none;
+}
+
+.call:hover {
+  background: color-mix(in srgb, var(--accent), black 18%);
+}
+
+/* --- Start page --- */
+
+.page {
+  margin: 0 auto;
+  max-width: 46rem;
+  padding: clamp(2rem, 10vh, 6rem) 1.25rem 5rem;
+}
+
+.page .name {
+  font-weight: 700;
+  margin: 0 0 clamp(2rem, 8vh, 4rem);
+}
+
+.page h1 {
+  font-size: clamp(2.25rem, 7vw, 3.5rem);
+  letter-spacing: -0.025em;
+  line-height: 1.05;
+}
+
+.page .lead {
+  font-size: 1.375rem;
+  line-height: 1.45;
+  margin: 0 0 2rem;
+  max-width: 36rem;
+}
+
+.page h2 {
+  font-size: 1.5rem;
+  margin: 4.5rem 0 0.5rem;
+}
+
+pre,
+code {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+
+pre {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  overflow-x: auto;
+  padding: 1.25rem;
+}
+
+/* --- The task --- */
+
+.task {
+  margin: 0 auto;
+  max-width: 40rem;
+  padding: 2rem 1.25rem 5rem;
+}
+
+.task article > p {
+  font-size: 1.25rem;
+  line-height: 1.65;
+}
+
+.answer {
+  align-items: start;
+  background: #fff;
+  border: 2px solid var(--line);
+  border-radius: 0.5rem;
+  cursor: pointer;
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: 1.5rem 1fr;
+  margin: 0.75rem 0;
+  padding: 0.85rem 1rem;
+}
+
+.answer:hover,
+.answer:has(:checked) {
+  border-color: var(--accent);
+}
+
+.answer input {
+  accent-color: var(--accent);
+  height: 1.5rem;
+  margin: 0.1rem 0 0;
+  width: 1.5rem;
+}
+
+textarea {
+  border: 2px solid var(--muted);
+  border-radius: 0.5rem;
+  font: inherit;
+  padding: 0.75rem;
+  width: 100%;
+}
+
+.missing {
+  color: #a12c17;
+  font-weight: 600;
+  min-height: 1.55em;
+}
+
+/* --- What was recorded --- */
+
+.timeline {
+  margin: 2rem 0;
+}
+
+.timeline figcaption {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  margin-bottom: 0.5rem;
+  min-height: 3.1em;
+}
+
+@media (min-width: 40rem) {
+  .timeline figcaption {
+    min-height: 1.55em;
+  }
+}
+
+.lane {
+  display: grid;
+  font-size: 1rem;
+  gap: 0.25rem 1rem;
+  grid-template-columns: auto 1fr;
+  margin-bottom: 1rem;
+}
+
+.lane span {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.plot {
+  border-bottom: 1px solid var(--line);
+  cursor: crosshair;
+  grid-column: 1 / -1;
+  height: 2.75rem;
+  position: relative;
+  touch-action: pan-y;
+}
+
+.plot svg {
+  display: block;
+  fill: var(--data);
+  height: 100%;
+  width: 100%;
+}
+
+.marker,
+.cursor {
+  background: var(--ink);
+  bottom: 0;
+  position: absolute;
+  top: 0;
+  width: 1px;
+}
+
+.cursor {
+  width: 3px;
+}
+
+.scrub {
+  accent-color: var(--accent);
+  display: block;
+  margin: 0;
+  min-height: 2.75rem;
+  width: 100%;
+}

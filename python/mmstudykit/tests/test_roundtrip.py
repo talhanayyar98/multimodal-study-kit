@@ -1,6 +1,6 @@
 """Cross-language round trip: bundles written by the TypeScript exporter, read here.
 
-The TypeScript side (`pnpm roundtrip`, also a CI job) writes zips plus an `expected.json` with the
+The TypeScript side (`pnpm roundtrip`, also a CI job) writes bundles plus an `expected.json` with the
 exact rows it emitted into $MMSK_ROUNDTRIP_DIR. These tests check that pandas sees exactly those
 values, with the types the manifest declares. Without the variable they're skipped, unless
 MMSK_REQUIRE_ROUNDTRIP=1 (set in CI), in which case a missing directory fails.
@@ -28,7 +28,9 @@ if not ROUNDTRIP_DIR and not REQUIRED:
 
 def bundles() -> list[Path]:
     assert ROUNDTRIP_DIR, "MMSK_ROUNDTRIP_DIR is required (MMSK_REQUIRE_ROUNDTRIP=1)"
-    found = sorted(Path(ROUNDTRIP_DIR).glob("*.zip"))
+    root = Path(ROUNDTRIP_DIR)
+    # Downloads are zips, the upload server writes folders.
+    found = sorted([*root.glob("*.zip"), *(m.parent for m in root.glob("*/manifest.json"))])
     assert found, f"no bundles in {ROUNDTRIP_DIR}"
     return found
 

@@ -33,6 +33,11 @@ class MapStorage {
   }
 }
 
+// Node 26 has a real sessionStorage, which would carry one test's session into the next.
+beforeEach(() => {
+  vi.stubGlobal('sessionStorage', undefined);
+});
+
 /** Records bundles and, like any real sink, reads their files inside onEnd. */
 function captureSink() {
   const ended: SessionBundle[] = [];
@@ -81,6 +86,26 @@ function setup(overrides: Partial<SessionConfig> = {}) {
 }
 
 describe('session lifecycle', () => {
+  it('never stamps a frame marker before the moment it was requested', async () => {
+    const { time, config } = setup();
+    const session = await createSession(config);
+    await session.consent({ textVersion: 'v1', granted: [] });
+    await session.start();
+    time.advance(100);
+    const frameStart = time.perf - 12;
+    vi.stubGlobal('requestAnimationFrame', (callback: (ts: number) => void) => {
+      queueMicrotask(() => {
+        callback(frameStart);
+      });
+    });
+    try {
+      const clicked = session.mark('answer');
+      expect(await session.markOnNextFrame('question_shown')).toBe(clicked);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('records only consented sensors and exports a schema-valid bundle', async () => {
     const { time, a, b, capture, store, config } = setup();
     const session = await createSession(config);
@@ -654,6 +679,7 @@ describe('recorder', () => {
           ? Promise.reject(new Error('QuotaExceededError'))
           : inner.write(record, chunks),
       load: (id) => inner.load(id),
+      list: () => inner.list(),
       chunks: (id, s) => inner.chunks(id, s),
       delete: (id) => inner.delete(id),
       close: () => undefined,
@@ -688,6 +714,7 @@ describe('recorder', () => {
       write: (record, chunks) =>
         fail ? Promise.reject(new Error('disk full')) : inner.write(record, chunks),
       load: (id) => inner.load(id),
+      list: () => inner.list(),
       chunks: (id, s) => inner.chunks(id, s),
       delete: (id) => inner.delete(id),
       close: () => undefined,

@@ -3,7 +3,13 @@ import type { TimeSource } from './clock.js';
 import { buildConsentRecord, describeSensors, grantedOptionsFor } from './consent.js';
 import type { ConsentInput, SessionDisclosure } from './consent.js';
 import { detectEnvironment, measureTimerResolution } from './environment.js';
-import { buildBundle, withdrawnManifest } from './export/bundle.js';
+import {
+  buildBundle,
+  checkpointManifest,
+  encodeRows,
+  streamHeader,
+  withdrawnManifest,
+} from './export/bundle.js';
 import type { SessionBundle } from './export/bundle.js';
 import type {
   ConsentRecord,
@@ -14,8 +20,9 @@ import type {
 } from './manifest.js';
 import { Recorder } from './recorder.js';
 import type { RecorderOptions } from './recorder.js';
-import type { Sensor, SensorContext, SensorPrivacyFlags } from './sensor.js';
-import type { Sink, WithdrawalNotice } from './sinks.js';
+import type { Sensor, SensorContext, SensorPrivacyFlags, SensorState } from './sensor.js';
+import { runSinks } from './sinks.js';
+import type { SessionProgress, Sink, SinkResult, WithdrawalNotice } from './sinks.js';
 import { openIndexedDbStore } from './store/indexeddb.js';
 import { MemoryStore } from './store/memory.js';
 import { SupersededError } from './store/types.js';
@@ -66,12 +73,6 @@ export interface StartResult {
   failed: { sensorId: string; error: string }[];
 }
 
-export interface SinkResult {
-  name: string;
-  ok: boolean;
-  error?: string;
-}
-
 export interface EndResult {
   manifest: SessionManifest;
   sinks: SinkResult[];
@@ -88,6 +89,8 @@ export interface WithdrawResult {
 export interface SessionEvents {
   state: SessionState;
   quality: { sensorId: string; quality: Record<string, unknown> };
+  /** A sensor's status changed. `session.sensors` has the full list. */
+  sensor: SensorState;
   warning: { message: string; sensorId?: string };
 }
 
@@ -166,6 +169,8 @@ interface Pointer {
   sessionId: string;
   participantId: string;
   state: 'active' | 'withdrawn';
+  /** Withdrawn, but a sink hasn't confirmed that it deleted its copy yet. */
+  pending?: boolean;
 }
 
 interface SensorRuntime {
@@ -174,14 +179,18 @@ interface SensorRuntime {
   streams: Map<string, ResolvedStream>;
   abort: AbortController | null;
   running: boolean;
+  /** Cleanup after a failed start, so a restart doesn't overlap with it. */
+  cleanup: Promise<void>;
 }
 
 /**
  * Create a session, or resume this tab's unfinished one after a reload.
  *
  * A resumed session comes back as `consented` with `resumed === true`. Nothing records until you
- * call `start()` again, which continues the same session in a new clock segment. If the
- * participant withdrew in this tab, the session comes back as `withdrawn`.
+ * call `start()` again, which continues the same session in a new clock segment.
+ *
+ * Two other states are possible after a reload. `withdrawn`: the participant withdrew in this tab.
+ * `ended`: they had finished, but the data wasn't delivered yet, so call `retryDelivery()`.
  */
 export async function createSession(config: SessionConfig): Promise<Session> {
   validateConfig(config);
@@ -197,6 +206,7 @@ export async function createSession(config: SessionConfig): Promise<Session> {
         return new Session(config, store, owned, writer, {
           kind: 'withdrawn',
           sessionId: pointer.sessionId,
+          pending: pointer.pending === true,
         });
       }
       const record = await store.load(pointer.sessionId).catch(() => undefined);
@@ -204,10 +214,13 @@ export async function createSession(config: SessionConfig): Promise<Session> {
         .map((s) => s.id)
         .sort()
         .join(',');
+      if (record?.state === 'ended' && record.participantId === config.participantId) {
+        record.writer = writer;
+        await store.write(record, [], { takeover: true });
+        return new Session(config, store, owned, writer, { kind: 'ended', record });
+      }
       if (
-        record &&
-        record.state !== 'ended' &&
-        record.studyId === config.studyId &&
+        record?.studyId === config.studyId &&
         record.participantId === config.participantId &&
         record.sensors
           .map((s) => s.id)
@@ -230,7 +243,8 @@ export async function createSession(config: SessionConfig): Promise<Session> {
 type Origin =
   | { kind: 'new' }
   | { kind: 'resumed'; record: SessionRecord }
-  | { kind: 'withdrawn'; sessionId: string };
+  | { kind: 'ended'; record: SessionRecord }
+  | { kind: 'withdrawn'; sessionId: string; pending: boolean };
 
 /** One participant run. Create it with {@link createSession}. */
 export class Session {
@@ -261,6 +275,14 @@ export class Session {
   #endT: SessionMs | null = null;
   #localDeleted = false;
   #spilled = false;
+  #sensorStates: readonly SensorState[];
+  /** After `end()`: sinks that still have to deliver. */
+  #undelivered: readonly Sink[] = [];
+  /** Set as soon as `withdraw()` is called: from then on, nothing more goes to sinks. */
+  #withdrawing = false;
+  /** After `withdraw()`: sinks that haven't confirmed the deletion, and what to tell them. */
+  #undeleted: readonly Sink[] = [];
+  #notice: WithdrawalNotice | null = null;
   #busy: Promise<unknown> = Promise.resolve();
 
   /** @internal Use {@link createSession}. */
@@ -283,6 +305,14 @@ export class Session {
     this.resumed = origin.kind === 'resumed';
     this.#builtin.set('session.events', resolveStream('session', SESSION_EVENTS_STREAM));
     this.#builtin.set('task.markers', resolveStream('task', MARKERS_STREAM));
+    this.#sensorStates = this.#sensors.map((s) => ({
+      id: s.id,
+      title: s.describe().title,
+      status: 'idle',
+      hasPreview: 'stream' in s,
+      error: null,
+      errorCode: null,
+    }));
 
     if (origin.kind === 'resumed') {
       this.id = origin.record.id;
@@ -291,10 +321,24 @@ export class Session {
       // A pause still open at reload ends at the last moment the page was alive.
       const open = origin.record.pauses.at(-1);
       if (open?.endT === null) open.endT = origin.record.lastSeen?.t ?? open.startT;
+    } else if (origin.kind === 'ended') {
+      this.id = origin.record.id;
+      this.#record = origin.record;
+      this.#state = 'ended';
+      this.#undelivered = this.#sinks;
     } else if (origin.kind === 'withdrawn') {
       this.id = origin.sessionId;
       this.#record = null;
       this.#state = 'withdrawn';
+      if (origin.pending) {
+        this.#undeleted = this.#sinks;
+        this.#notice = {
+          sessionId: this.id,
+          studyId: this.studyId,
+          participantId: this.participantId,
+          manifest: null,
+        };
+      }
     } else {
       this.id = randomId();
       this.#record = null;
@@ -314,6 +358,28 @@ export class Session {
   /** The consent record, once `consent()` was called. */
   get consentRecord(): ConsentRecord | null {
     return this.#record ? structuredClone(this.#record.consent) : null;
+  }
+
+  /** Every configured sensor and where it stands. A new array whenever something changes. */
+  get sensors(): readonly SensorState[] {
+    return this.#sensorStates;
+  }
+
+  /** True if you configured sinks that still hold data after a withdrawal: call `withdraw()` again. */
+  get withdrawalPending(): boolean {
+    return this.#undeleted.length > 0;
+  }
+
+  /**
+   * The live stream of a camera sensor, for a preview on the participant's own screen. Null while
+   * it isn't running. Without an id: the first sensor that has one.
+   */
+  preview(sensorId?: string): MediaStream | null {
+    for (const s of this.#sensors) {
+      if (sensorId !== undefined && s.id !== sensorId) continue;
+      if (s.stream) return s.stream;
+    }
+    return null;
   }
 
   on<K extends keyof SessionEvents>(
@@ -421,11 +487,12 @@ export class Session {
         },
         this.#config.recorder,
       );
-      recorder.onWritten = () => {
+      recorder.onWritten = (chunks) => {
         if (this.#spilled && recorder.unsaved().length === 0) {
           this.#spilled = false;
           removeKey(spillKey(this.id));
         }
+        this.#progress(chunks);
       };
       this.#recorder = recorder;
       for (const stream of this.#builtin.values()) this.#registerStream(stream);
@@ -449,6 +516,7 @@ export class Session {
         if (!info) continue;
         if (record.consent.decisions[sensor.id] !== 'granted') {
           result.declined.push(sensor.id);
+          this.#sensorState(sensor.id, 'declined');
           continue;
         }
         const runtime: SensorRuntime = {
@@ -457,6 +525,7 @@ export class Session {
           streams: new Map(),
           abort: null,
           running: false,
+          cleanup: Promise.resolve(),
         };
         try {
           const granted = grantedOptionsFor(record.consent, sensor.id);
@@ -476,21 +545,7 @@ export class Session {
       // Rows may arrive while sensors start (initial snapshots), so we're running from here on.
       this.#state = 'running';
       record.state = 'running';
-      await Promise.all(
-        toStart.map(async (runtime) => {
-          const abort = new AbortController();
-          runtime.abort = abort;
-          runtime.running = true;
-          try {
-            await runtime.sensor.start(this.#context(runtime, abort.signal));
-            runtime.info.enabled = true;
-            result.started.push(runtime.sensor.id);
-            this.#event('sensor_started', { sensor: runtime.sensor.id });
-          } catch (error) {
-            this.#sensorFailed(runtime, error, result);
-          }
-        }),
-      );
+      await Promise.all(toStart.map((runtime) => this.#startSensor(runtime, result)));
       record.privacy = this.#privacy();
 
       this.#attachLifecycle();
@@ -502,6 +557,39 @@ export class Session {
       // pause() may have been called while sensors were starting.
       this.#setState(this.#state);
       return result;
+    });
+  }
+
+  /**
+   * Start a sensor again: after it failed (the participant blocked the camera and has now allowed
+   * it) or stopped working (the camera was unplugged). Only sensors the participant agreed to.
+   */
+  async restartSensor(sensorId: string): Promise<SensorState> {
+    return this.#exclusive(async () => {
+      this.#expect(['running'], 'restartSensor()');
+      const runtime = this.#runtimes.get(sensorId);
+      if (!runtime) {
+        throw new SessionStateError(
+          `restartSensor("${sensorId}"): not a sensor the participant agreed to`,
+        );
+      }
+      // If it ran before, it took part in the session even if this restart fails.
+      const ranBefore = runtime.info.enabled;
+      if (runtime.running) {
+        await this.#stopSensor(runtime);
+        this.#event('sensor_stopped', { sensor: sensorId });
+        const note = 'restarted during the session: its quality summary covers the last run only';
+        const notes = (runtime.info.notes ??= []);
+        if (!notes.includes(note)) notes.push(note);
+      }
+      await runtime.cleanup;
+      await this.#startSensor(runtime, { started: [], declined: [], failed: [] });
+      runtime.info.enabled ||= ranBefore;
+      this.#requireRecord().privacy = this.#privacy();
+      await this.#recorder?.flush();
+      const state = this.#sensorStates.find((s) => s.id === sensorId);
+      if (!state) throw new SessionStateError(`restartSensor("${sensorId}"): unknown sensor`);
+      return state;
     });
   }
 
@@ -529,6 +617,7 @@ export class Session {
     const hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
     if (!raf || hidden) return Promise.resolve(this.mark(name, data));
 
+    const called = this.now();
     return new Promise((resolve, reject) => {
       let settled = false;
       const record = (t: SessionMs, source: 'api' | 'frame') => {
@@ -550,7 +639,9 @@ export class Session {
         record(this.#requireClock().now(), 'api');
       }, MARK_FRAME_TIMEOUT_MS);
       raf((ts) => {
-        record(this.#requireClock().fromPerf(ts), 'frame');
+        // A frame's timestamp is when the browser began it, and that can be before this call. But
+        // nothing appears before it was rendered, so reaction times must never come out negative.
+        record(Math.max(called, this.#requireClock().fromPerf(ts)), 'frame');
       });
     });
   }
@@ -613,37 +704,66 @@ export class Session {
       await recorder.flush();
       this.#state = 'ended';
 
-      const bundle = await buildBundle(
-        this.#store,
-        this.#snapshot(),
-        'completed',
-        () => !this.#localDeleted,
-      );
-      const sinks = await runSinks(this.#sinks, (s) => s.onEnd?.(bundle));
-      const allOk = sinks.every((s) => s.ok);
-      let localDataDeleted = false;
-      if (allOk && !this.#config.keepLocalData) {
-        await this.#store.delete(this.id);
-        localDataDeleted = true;
-      }
-      removePointer(pointerKey(this.studyId));
+      this.#undelivered = this.#sinks;
       removeKey(spillKey(this.id));
-      if (localDataDeleted) {
-        this.#localDeleted = true;
-        this.#closeStore();
-      }
+      const result = await this.#deliver();
       this.#setState('ended');
-      return { manifest: bundle.manifest, sinks, localDataDeleted };
+      return result;
     });
+  }
+
+  /**
+   * After an `end()` whose delivery failed: try the failed sinks again. Sinks that succeeded aren't
+   * called a second time. The data stays in the browser until delivery succeeds.
+   */
+  async retryDelivery(): Promise<EndResult> {
+    return this.#exclusive(async () => {
+      this.#expect(['ended'], 'retryDelivery()');
+      if (this.#localDeleted) {
+        throw new SessionStateError('retryDelivery(): everything was already delivered');
+      }
+      return this.#deliver();
+    });
+  }
+
+  async #deliver(): Promise<EndResult> {
+    const bundle = await buildBundle(
+      this.#store,
+      this.#snapshot(),
+      'completed',
+      () => !this.#localDeleted,
+    );
+    const pending = this.#undelivered;
+    const sinks = await runSinks(pending, (s) => s.onEnd?.(bundle));
+    this.#undelivered = pending.filter((_, i) => !sinks[i]?.ok);
+    // Until everything is delivered, this tab remembers the session, so a reload can continue.
+    if (this.#undelivered.length)
+      return { manifest: bundle.manifest, sinks, localDataDeleted: false };
+    removePointer(pointerKey(this.studyId));
+    if (this.#config.keepLocalData)
+      return { manifest: bundle.manifest, sinks, localDataDeleted: false };
+    await this.#store.delete(this.id);
+    this.#localDeleted = true;
+    this.#closeStore();
+    return { manifest: bundle.manifest, sinks, localDataDeleted: true };
   }
 
   /**
    * Withdraw: stop sensors, delete local data and tell every sink to delete what it holds. Allowed
    * in any state. A later export contains only a manifest stub marked `withdrawn`.
+   *
+   * If a sink couldn't delete its copy (say, the connection dropped), its result says so and
+   * `withdrawalPending` is true. Call `withdraw()` again to retry, also after a reload.
    */
   async withdraw(): Promise<WithdrawResult> {
+    this.#withdrawing = true;
+    // A camera permission prompt can stay open forever; withdrawing must not wait for it.
+    for (const runtime of this.#runtimes.values()) {
+      if (this.#sensorStates.find((s) => s.id === runtime.sensor.id)?.status === 'starting')
+        runtime.abort?.abort();
+    }
     return this.#exclusive(async () => {
-      if (this.#state === 'withdrawn') return { manifest: null, sinks: [] };
+      if (this.#state === 'withdrawn') return { manifest: null, sinks: await this.#tellSinks() };
       await this.#stopSensors(false);
       this.#recorder?.discard();
       this.#detach();
@@ -651,7 +771,7 @@ export class Session {
       let manifest: SessionManifest | null = null;
       if (record) {
         const at = isoAt(this.#time.wallNow());
-        const t = this.#clock ? this.#clock.now() : 0;
+        const t = this.#clock?.now() ?? record.lastSeen?.t ?? 0;
         record.consent.withdrawal = { at, t: round3(t) };
         if (record.clock && record.startedAt) {
           if (this.#clock) record.clock = this.#clock.snapshot();
@@ -669,24 +789,40 @@ export class Session {
         }
       }
       removeKey(spillKey(this.id));
-      writePointer(pointerKey(this.studyId), {
-        v: 1,
-        sessionId: this.id,
-        participantId: this.participantId,
-        state: 'withdrawn',
-      });
-      const notice: WithdrawalNotice = {
+      this.#notice = {
         sessionId: this.id,
         studyId: this.studyId,
         participantId: this.participantId,
         manifest,
       };
-      const sinks = record ? await runSinks(this.#sinks, (s) => s.onWithdraw?.(notice)) : [];
+      this.#undeleted = record ? this.#sinks : [];
+      const sinks = await this.#tellSinks();
       this.#closeStore();
       this.#state = 'withdrawn';
       this.#setState('withdrawn');
       return { manifest, sinks };
     });
+  }
+
+  /** Tell sinks to delete their copy, and remember in this tab which ones still have to. */
+  async #tellSinks(): Promise<SinkResult[]> {
+    const write = () => {
+      writePointer(pointerKey(this.studyId), {
+        v: 1,
+        sessionId: this.id,
+        participantId: this.participantId,
+        state: 'withdrawn',
+        ...(this.#undeleted.length ? { pending: true } : {}),
+      });
+    };
+    write(); // Before the requests: the participant may close or reload the page meanwhile.
+    const notice = this.#notice;
+    const pending = this.#undeleted;
+    if (!notice || !pending.length) return [];
+    const sinks = await runSinks(pending, (s) => s.onWithdraw?.(notice));
+    this.#undeleted = pending.filter((_, i) => !sinks[i]?.ok);
+    write();
+    return sinks;
   }
 
   /**
@@ -747,6 +883,75 @@ export class Session {
         if (!notes.includes(clipped)) notes.push(clipped);
       },
     };
+  }
+
+  async #startSensor(runtime: SensorRuntime, result: StartResult): Promise<void> {
+    const abort = new AbortController();
+    runtime.abort = abort;
+    runtime.running = true;
+    this.#sensorState(runtime.sensor.id, 'starting');
+    try {
+      await unlessAborted(runtime.sensor.start(this.#context(runtime, abort.signal)), abort.signal);
+      runtime.info.enabled = true;
+      result.started.push(runtime.sensor.id);
+      this.#event('sensor_started', { sensor: runtime.sensor.id });
+      this.#sensorState(runtime.sensor.id, 'running');
+    } catch (error) {
+      this.#sensorFailed(runtime, error, result);
+    }
+  }
+
+  /** stop() may emit final rows (e.g. keys still held), so emits stay open until it returns. */
+  async #stopSensor(runtime: SensorRuntime): Promise<void> {
+    try {
+      await withTimeout(Promise.resolve(runtime.sensor.stop()), SENSOR_STOP_TIMEOUT_MS);
+    } catch (error) {
+      this.#warn(`sensor did not stop cleanly: ${errorMessage(error)}`, runtime.sensor.id);
+    }
+    runtime.running = false;
+    runtime.abort?.abort();
+    this.#sensorState(runtime.sensor.id, 'stopped');
+  }
+
+  #sensorState(id: string, status: SensorState['status'], error: unknown = null): void {
+    const before = this.#sensorStates.find((s) => s.id === id);
+    if (!before) return;
+    const code = (error as { code?: unknown } | null)?.code;
+    const next: SensorState = {
+      ...before,
+      status,
+      error: error === null ? null : errorMessage(error),
+      errorCode: typeof code === 'string' ? code : null,
+    };
+    this.#sensorStates = this.#sensorStates.map((s) => (s === before ? next : s));
+    this.#emitter.emit('sensor', next);
+  }
+
+  /** Hand freshly saved rows to sinks that deliver during the session. */
+  #progress(chunks: readonly StoredChunk[]): void {
+    const sinks = this.#sinks.filter((s) => 'onProgress' in s);
+    const record = this.#record;
+    if (this.#withdrawing || !sinks.length || !chunks.length || !record) return;
+    const specs = new Map(record.streams.map((s) => [s.spec.name, s.spec]));
+    const parts = chunks.flatMap((c) => {
+      const spec = specs.get(c.stream);
+      return spec ? [{ stream: c.stream, seq: c.seq, text: encodeRows(spec, c.rows) }] : [];
+    });
+    const progress: SessionProgress = {
+      sessionId: this.id,
+      parts,
+      manifest: () => checkpointManifest(this.#snapshot(), this.#store.kind),
+      files: record.streams.map(({ spec }) => ({
+        path: spec.file,
+        stream: spec.name,
+        header: streamHeader(spec),
+      })),
+    };
+    for (const sink of sinks) {
+      safely(() => {
+        sink.onProgress?.(progress);
+      });
+    }
   }
 
   #append(stream: string, row: unknown[]): void {
@@ -813,9 +1018,10 @@ export class Session {
     result.failed.push({ sensorId: runtime.sensor.id, error: message });
     this.#event('sensor_failed', { sensor: runtime.sensor.id, error: message.slice(0, 200) });
     this.#warn(`sensor failed to start: ${message}`, runtime.sensor.id);
-    void Promise.resolve()
+    runtime.cleanup = Promise.resolve()
       .then(() => runtime.sensor.stop())
       .catch(() => undefined);
+    this.#sensorState(runtime.sensor.id, 'failed', error);
   }
 
   async #stopSensors(collectSummaries: boolean): Promise<void> {
@@ -823,14 +1029,7 @@ export class Session {
     await Promise.all(
       [...this.#runtimes.values()].map(async (runtime) => {
         if (!runtime.running) return;
-        // stop() may emit final rows (e.g. keys still held), so emits stay open until it returns.
-        try {
-          await withTimeout(Promise.resolve(runtime.sensor.stop()), SENSOR_STOP_TIMEOUT_MS);
-        } catch (error) {
-          this.#warn(`sensor did not stop cleanly: ${errorMessage(error)}`, runtime.sensor.id);
-        }
-        runtime.running = false;
-        runtime.abort?.abort();
+        await this.#stopSensor(runtime);
         if (!collectSummaries) return;
         this.#event('sensor_stopped', { sensor: runtime.sensor.id });
         try {
@@ -1036,6 +1235,11 @@ export class Session {
 
 // ---------------------------------------------------------------------------------------------
 
+/** Whether a study or participant ID is acceptable: 1–128 letters, digits and `. _ : -`. */
+export function isValidId(id: string): boolean {
+  return IDENTIFIER.test(id);
+}
+
 function validateConfig(config: SessionConfig): void {
   if (!IDENTIFIER.test(config.studyId)) {
     throw new TypeError(
@@ -1081,22 +1285,6 @@ async function resolveStore(option: SessionConfig['storage']): Promise<ChunkStor
   return (await openIndexedDbStore()) ?? new MemoryStore();
 }
 
-async function runSinks(
-  sinks: readonly Sink[],
-  call: (sink: Sink) => Promise<void> | undefined,
-): Promise<SinkResult[]> {
-  const results: SinkResult[] = [];
-  for (const sink of sinks) {
-    try {
-      await call(sink);
-      results.push({ name: sink.name, ok: true });
-    } catch (error) {
-      results.push({ name: sink.name, ok: false, error: errorMessage(error) });
-    }
-  }
-  return results;
-}
-
 function basePrivacy(): PrivacyFlags {
   return {
     rawVideoPersisted: false,
@@ -1130,6 +1318,22 @@ function safely(fn: () => void): void {
     fn();
   } catch {
     // Sensor pause/resume hooks are best-effort.
+  }
+}
+
+/** Settle like `started`, or reject as soon as the signal aborts. */
+async function unlessAborted(started: Promise<void> | void, signal: AbortSignal): Promise<void> {
+  let onAbort: (() => void) | undefined;
+  const aborted = new Promise<never>((_, reject) => {
+    onAbort = () => {
+      reject(new Error('cancelled while starting'));
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+  try {
+    await Promise.race([started, aborted]);
+  } finally {
+    if (onAbort) signal.removeEventListener('abort', onAbort);
   }
 }
 

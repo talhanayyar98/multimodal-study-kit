@@ -37,6 +37,29 @@ export type SensorPrivacyFlags = Partial<
   Pick<PrivacyFlags, 'keyIdentityRecorded' | 'faceLandmarksRecorded'>
 >;
 
+/**
+ * Where a sensor stands, for UIs. `declined`: the participant didn't agree to it, so it never
+ * starts. `failed`: it tried to start and couldn't; `session.restartSensor()` tries again.
+ */
+export type SensorStatus = 'idle' | 'declined' | 'starting' | 'running' | 'failed' | 'stopped';
+
+export interface SensorState {
+  readonly id: string;
+  /** Participant-facing name, e.g. `Keyboard timing`. */
+  readonly title: string;
+  readonly status: SensorStatus;
+  /** True for camera sensors: `session.preview(id)` returns their live picture while running. */
+  readonly hasPreview: boolean;
+  /** What went wrong, in English, for logs and researchers. */
+  readonly error: string | null;
+  /**
+   * The failure's `code`, if the sensor set one on its error, so UIs can give specific help.
+   * Camera sensors use `permission-denied`, `permission-denied-system`, `not-found`, `in-use`,
+   * `insecure-context` and `unsupported`.
+   */
+  readonly errorCode: string | null;
+}
+
 /** What core gives a running sensor. */
 export interface SensorContext {
   readonly sessionId: string;
@@ -82,7 +105,16 @@ export interface Sensor {
   describe(): Omit<SensorDisclosure, 'sensorId' | 'options'>;
   /** Contribution to `manifest.privacy`. */
   privacy?(granted: ReadonlySet<string>): SensorPrivacyFlags;
-  /** Start recording. Rejecting marks the sensor as failed; the session continues without it. */
+  /**
+   * The live camera (or other) stream while running, for on-device previews. Exposed to UIs through
+   * `session.preview()`; never recorded.
+   */
+  readonly stream?: MediaStream | null;
+  /**
+   * Start recording. Rejecting marks the sensor as failed; the session continues without it. Put a
+   * `code` on the error to let UIs give specific help (see {@link SensorState.errorCode}). Release
+   * everything if `ctx.signal` aborts while starting. Called again after `stop()` on a restart.
+   */
   start(ctx: SensorContext): Promise<void> | void;
   /** Stop recording and release resources. Emitting after this is a no-op. */
   stop(): Promise<void> | void;

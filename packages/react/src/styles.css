@@ -1,0 +1,425 @@
+/*
+ * Everything is in a cascade layer, so any rule in your own CSS wins without !important.
+ * Colours are the same for every participant: following the device's dark mode would show
+ * participants different screens, which matters in a study.
+ */
+@layer mmsk {
+  .mmsk {
+    --mmsk-ink: #17251e;
+    --mmsk-muted: #4d5f55;
+    --mmsk-surface: #ffffff;
+    --mmsk-line: #b9c9be;
+    --mmsk-accent: #0a5c43;
+    --mmsk-on-accent: #ffffff;
+    --mmsk-tint: #eaf2ec;
+    --mmsk-danger: #a12c17;
+    --mmsk-radius: 0.5rem;
+
+    box-sizing: border-box;
+    color: var(--mmsk-ink);
+    color-scheme: light;
+    font-size: 1.125rem;
+    line-height: 1.55;
+  }
+
+  .mmsk *,
+  .mmsk *::before {
+    box-sizing: border-box;
+  }
+
+  .mmsk :focus-visible {
+    outline: 3px solid var(--mmsk-accent);
+    outline-offset: 3px;
+  }
+
+  /* --- A step of the study --- */
+
+  .mmsk-screen {
+    margin: 0 auto;
+    max-width: 40rem;
+    padding: clamp(1.5rem, 6vh, 4rem) 1.25rem 4rem;
+  }
+
+  .mmsk-screen h1 {
+    font-size: clamp(1.75rem, 5vw, 2.25rem);
+    letter-spacing: -0.015em;
+    line-height: 1.15;
+    margin: 0 0 1rem;
+    text-wrap: balance;
+  }
+
+  .mmsk-screen h1:focus {
+    outline: none;
+  }
+
+  .mmsk p {
+    margin: 0 0 1rem;
+    text-wrap: pretty;
+  }
+
+  .mmsk p:empty {
+    display: none;
+  }
+
+  .mmsk ol,
+  .mmsk ul {
+    margin: 0 0 1rem;
+    padding-inline-start: 1.5rem;
+  }
+
+  .mmsk li {
+    margin: 0.35rem 0;
+  }
+
+  .mmsk-note,
+  .mmsk-contact {
+    color: var(--mmsk-muted);
+    font-size: 1rem;
+  }
+
+  .mmsk-contact {
+    border-top: 1px solid var(--mmsk-line);
+    margin-top: 2.5rem !important;
+    padding-top: 1rem;
+  }
+
+  .mmsk-error {
+    color: var(--mmsk-danger);
+    font-weight: 600;
+  }
+
+  /* --- Buttons and fields --- */
+
+  .mmsk-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 1.75rem;
+  }
+
+  .mmsk-button {
+    background: var(--mmsk-surface);
+    border: 2px solid var(--mmsk-line);
+    border-radius: var(--mmsk-radius);
+    color: var(--mmsk-ink);
+    cursor: pointer;
+    font: inherit;
+    font-weight: 600;
+    min-height: 3rem;
+    padding: 0.5rem 1.25rem;
+  }
+
+  .mmsk-button:hover {
+    border-color: var(--mmsk-accent);
+  }
+
+  .mmsk-button-primary {
+    background: var(--mmsk-accent);
+    border-color: var(--mmsk-accent);
+    color: var(--mmsk-on-accent);
+  }
+
+  .mmsk-button-primary:hover {
+    background: color-mix(in srgb, var(--mmsk-accent), black 18%);
+  }
+
+  .mmsk-button-danger {
+    border-color: var(--mmsk-danger);
+    color: var(--mmsk-danger);
+  }
+
+  .mmsk-button:disabled {
+    cursor: progress;
+    opacity: 0.6;
+  }
+
+  .mmsk-link {
+    background: none;
+    border: 0;
+    color: var(--mmsk-accent);
+    cursor: pointer;
+    font: inherit;
+    font-size: 1rem;
+    margin-top: 1rem;
+    min-height: 2.75rem;
+    padding: 0;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .mmsk-field {
+    display: grid;
+    font-weight: 600;
+    gap: 0.4rem;
+  }
+
+  .mmsk-field input {
+    border: 2px solid var(--mmsk-muted);
+    border-radius: var(--mmsk-radius);
+    font: inherit;
+    max-width: 20rem;
+    min-height: 3rem;
+    padding: 0.5rem 0.75rem;
+  }
+
+  .mmsk-field + .mmsk-error {
+    margin-top: 0.75rem;
+  }
+
+  /* --- Consent --- */
+
+  .mmsk-group {
+    border: 0;
+    margin: 2.5rem 0 0;
+    min-width: 0;
+    padding: 0;
+  }
+
+  .mmsk-group legend {
+    font-size: 1.375rem;
+    font-weight: 700;
+    margin-bottom: 0.25rem;
+    padding: 0;
+  }
+
+  .mmsk-choice {
+    border-top: 1px solid var(--mmsk-line);
+    padding: 0.5rem 0;
+  }
+
+  .mmsk-choice-text {
+    padding-inline-start: 2.25rem;
+  }
+
+  .mmsk-choice-text > p {
+    margin-bottom: 0.25rem;
+  }
+
+  .mmsk-check {
+    align-items: start;
+    cursor: pointer;
+    display: grid;
+    font-weight: 600;
+    gap: 0.75rem;
+    grid-template-columns: 1.5rem 1fr;
+    padding: 0.65rem 0;
+  }
+
+  .mmsk-check input {
+    accent-color: var(--mmsk-accent);
+    height: 1.5rem;
+    margin: 0.1rem 0 0;
+    width: 1.5rem;
+  }
+
+  .mmsk-check:has(input:disabled) {
+    color: var(--mmsk-muted);
+    cursor: default;
+  }
+
+  .mmsk-check small {
+    color: var(--mmsk-muted);
+    display: block;
+    font-size: 0.95rem;
+    font-weight: 400;
+  }
+
+  .mmsk-check + .mmsk-error {
+    padding-inline-start: 2.25rem;
+  }
+
+  .mmsk-option-text {
+    color: var(--mmsk-muted);
+    font-size: 1rem;
+    padding-inline-start: 2.25rem;
+  }
+
+  .mmsk details {
+    font-size: 1rem;
+  }
+
+  .mmsk summary {
+    color: var(--mmsk-accent);
+    cursor: pointer;
+    padding: 0.6rem 0;
+  }
+
+  .mmsk details h3 {
+    font-size: 1rem;
+    margin: 0.25rem 0 0;
+  }
+
+  /* --- Camera --- */
+
+  .mmsk-camera {
+    aspect-ratio: 4 / 3;
+    background: #101a15;
+    border-radius: var(--mmsk-radius);
+    box-shadow: 0 0 0 4px var(--mmsk-line);
+    margin: 1.25rem 4px;
+    max-width: 30rem;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .mmsk-camera[data-good='true'] {
+    box-shadow: 0 0 0 4px var(--mmsk-accent);
+  }
+
+  /* Where the face should be. */
+  .mmsk-camera::after {
+    border: 3px dashed rgb(255 255 255 / 0.75);
+    border-radius: 50%;
+    content: '';
+    inset: 12% 31%;
+    position: absolute;
+  }
+
+  .mmsk-camera[data-good='true']::after {
+    border-style: solid;
+  }
+
+  .mmsk-preview {
+    display: block;
+    height: 100%;
+    object-fit: cover;
+    transform: scaleX(-1);
+    width: 100%;
+  }
+
+  .mmsk-advice {
+    font-size: 1.25rem;
+    font-weight: 600;
+    margin-bottom: 0.25rem !important;
+  }
+
+  /* --- While the study runs --- */
+
+  .mmsk-bar {
+    align-items: center;
+    background: var(--mmsk-surface);
+    border-bottom: 1px solid var(--mmsk-line);
+    display: flex;
+    flex-wrap: wrap;
+    font-size: 1rem;
+    gap: 0.5rem 1.5rem;
+    padding: 0.5rem 1.25rem;
+    /* Pausing and leaving must always be within reach. */
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+
+  /* ...without covering whatever the keyboard moves to. */
+  :root:has(.mmsk-bar) {
+    scroll-padding-top: 5rem;
+  }
+
+  .mmsk-bar strong {
+    margin-inline-end: auto;
+  }
+
+  @media (max-width: 30rem) {
+    .mmsk-bar {
+      gap: 0.5rem;
+      justify-content: space-between;
+      padding-inline: 0.75rem;
+    }
+
+    .mmsk-bar strong {
+      display: none;
+    }
+  }
+
+  .mmsk-bar .mmsk,
+  .mmsk-bar .mmsk-button {
+    font-size: 1rem;
+  }
+
+  .mmsk-bar > .mmsk-controls > .mmsk-button,
+  .mmsk-status > .mmsk-button {
+    min-height: 2.75rem;
+    padding: 0.25rem 1rem;
+  }
+
+  .mmsk-status,
+  .mmsk-controls {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .mmsk-dot {
+    border: 2px solid var(--mmsk-accent);
+    border-radius: 50%;
+    height: 0.75rem;
+    width: 0.75rem;
+  }
+
+  .mmsk-dot[data-on='true'] {
+    background: var(--mmsk-accent);
+  }
+
+  .mmsk-problem {
+    color: var(--mmsk-danger);
+    font-weight: 600;
+    margin-inline-start: 0.5rem;
+  }
+
+  .mmsk-dialog {
+    background: var(--mmsk-surface);
+    border: 0;
+    border-radius: calc(var(--mmsk-radius) * 2);
+    font-size: 1.125rem !important;
+    max-width: min(32rem, calc(100vw - 2rem));
+    padding: 1.75rem;
+  }
+
+  /* Opaque on purpose: while paused, nobody should be able to read on unrecorded. */
+  .mmsk-dialog::backdrop {
+    background: #dce6df;
+  }
+
+  .mmsk-dialog h2 {
+    font-size: 1.5rem;
+    line-height: 1.2;
+    margin: 0 0 0.75rem;
+  }
+
+  /* --- Waiting --- */
+
+  .mmsk-spinner {
+    animation: mmsk-spin 0.9s linear infinite;
+    border: 4px solid var(--mmsk-line);
+    border-radius: 50%;
+    border-top-color: var(--mmsk-accent);
+    display: block;
+    height: 2.5rem;
+    margin-bottom: 1.25rem;
+    width: 2.5rem;
+  }
+
+  /* Most pages are ready before anyone could read "Loading". */
+  .mmsk-loading {
+    animation: mmsk-appear 0.2s 0.4s both;
+  }
+
+  @keyframes mmsk-spin {
+    to {
+      rotate: 1turn;
+    }
+  }
+
+  @keyframes mmsk-appear {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mmsk-spinner {
+      animation-duration: 4s;
+    }
+  }
+}

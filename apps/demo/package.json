@@ -1,0 +1,41 @@
+{
+  "name": "@mmstudykit/demo",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A complete example study built with @mmstudykit/react. Static export: host it anywhere.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "assets": "node scripts/assets.mjs",
+    "dev": "pnpm run assets && next dev",
+    "build": "pnpm run assets && next build && node scripts/csp.mjs",
+    "typecheck": "next typegen && tsc -p tsconfig.json",
+    "test": "vitest run",
+    "clean": "rm -rf .next out public/mmstudykit-face"
+  },
+  "dependencies": {
+    "@fontsource-variable/atkinson-hyperlegible-next": "catalog:",
+    "@mmstudykit/core": "workspace:*",
+    "@mmstudykit/face": "workspace:*",
+    "@mmstudykit/react": "workspace:*",
+    "@mmstudykit/sensors": "workspace:*",
+    "next": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "devDependencies": {
+    "@mmstudykit/receiver": "workspace:*",
+    "@types/express": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "ajv": "catalog:",
+    "axe-core": "catalog:",
+    "express": "catalog:",
+    "fflate": "catalog:",
+    "playwright": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

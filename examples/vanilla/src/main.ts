@@ -4,7 +4,7 @@
  * `?pid=P001` (your recruitment platform would normally provide the participant ID).
  */
 import { createSession, downloadSink } from '@mmstudykit/core';
-import type { Session } from '@mmstudykit/core';
+import type { EndResult, Session } from '@mmstudykit/core';
 import { keyboard } from '@mmstudykit/sensors/keyboard';
 import { page } from '@mmstudykit/sensors/page';
 import { pointer } from '@mmstudykit/sensors/pointer';
@@ -51,10 +51,13 @@ function finish(title: string, text: string): void {
   show('done');
 }
 
-// --- Entry: fresh, resumed after a reload, or already withdrawn in this tab ---
+// --- Entry: fresh, resumed after a reload, or already finished or withdrawn in this tab ---
 
 if (session.state === 'withdrawn') {
   finish('You withdrew', 'Your data from this session was deleted.');
+} else if (session.state === 'ended') {
+  // They finished, but reloaded before the data was delivered.
+  showResult(await session.retryDelivery());
 } else if (session.resumed) {
   show('resumed');
   $('continue').addEventListener('click', () => void beginTask(), { once: true });
@@ -114,17 +117,18 @@ $('pause').addEventListener('click', () => {
   }
 });
 
+function showResult({ sinks }: EndResult): void {
+  const failed = sinks.filter((s) => !s.ok);
+  finish(
+    'Thank you',
+    failed.length
+      ? `Saving failed (${failed.map((s) => s.error).join('; ')}). Your data is still on this device. Reload the page to try again.`
+      : 'Your data was downloaded as a zip file.',
+  );
+}
+
 $('finish').addEventListener('click', () => {
-  void (async () => {
-    const { sinks } = await session.end();
-    const failed = sinks.filter((s) => !s.ok);
-    finish(
-      'Thank you',
-      failed.length
-        ? `Saving failed (${failed.map((s) => s.error).join('; ')}). Your data is still on this device.`
-        : 'Your data was downloaded as a zip file.',
-    );
-  })();
+  void session.end().then(showResult);
 });
 
 $('withdraw').addEventListener('click', () => {

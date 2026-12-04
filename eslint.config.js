@@ -1,6 +1,7 @@
 // @ts-check
 import js from '@eslint/js';
 import prettier from 'eslint-config-prettier';
+import reactHooks from 'eslint-plugin-react-hooks';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
@@ -12,12 +13,30 @@ export default defineConfig([
     '**/.next/**',
     '**/out/**',
     'python/**',
+    '**/spike/public/**',
+    '**/.test-assets/**',
+    '**/.e2e-site/**',
+    '**/e2e/fixtures/**',
+    '**/.e2e/**',
+    '**/next-env.d.ts',
+    'apps/demo/public/**',
   ]),
   js.configs.recommended,
   {
     // Repo scripts run in Node.
-    files: ['scripts/**/*.mjs'],
-    languageOptions: { globals: { process: 'readonly', console: 'readonly' } },
+    files: ['**/scripts/**/*.mjs', '**/spike/**/*.mjs'],
+    languageOptions: {
+      globals: {
+        process: 'readonly',
+        console: 'readonly',
+        Buffer: 'readonly',
+        fetch: 'readonly',
+        window: 'readonly',
+        document: 'readonly',
+        btoa: 'readonly',
+        URL: 'readonly',
+      },
+    },
   },
   {
     files: ['**/*.ts', '**/*.tsx'],
@@ -36,7 +55,11 @@ export default defineConfig([
     },
   },
   {
-    files: ['**/*.test.ts', '**/test/**/*.ts'],
+    files: ['packages/react/**/*.tsx', 'apps/demo/**/*.tsx'],
+    extends: [reactHooks.configs.flat['recommended-latest']],
+  },
+  {
+    files: ['**/*.test.ts', '**/*.test.tsx', '**/test/**/*.ts'],
     rules: {
       '@typescript-eslint/explicit-module-boundary-types': 'off',
     },

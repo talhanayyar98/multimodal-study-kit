@@ -7,12 +7,28 @@ import { CORE_PACKAGE, CORE_VERSION, TOOLKIT_NAME } from '../version.js';
 import { csvHeader, csvRow, jsonlRow } from './encode.js';
 import { StatsAccumulator } from './stats.js';
 
+/** A numbered block of encoded rows of one stream. The header is not included. */
+export interface StreamPart {
+  readonly stream: string;
+  readonly seq: number;
+  readonly text: string;
+}
+
 /** One stream file of a bundle, produced lazily from the store. */
 export interface BundleFile {
   /** Path inside the bundle folder, e.g. `streams/pointer.move.csv`. */
   readonly path: string;
   readonly stream: string;
-  /** File contents in pieces (header, then one piece per chunk). */
+  /** The CSV header line, or an empty string for JSONL. */
+  readonly header: string;
+  /**
+   * Numbers of the parts that make up the file, in file order: the file is exactly `header`
+   * followed by these parts. A part's number and text never change, so uploads are idempotent.
+   */
+  readonly parts: readonly number[];
+  /** Read the parts in file order, optionally only some of them. */
+  read(only?: ReadonlySet<number>): AsyncIterable<StreamPart>;
+  /** File contents in pieces (header, then one piece per part). */
   text(): AsyncIterable<string>;
 }
 
@@ -34,7 +50,14 @@ interface StreamPlan {
   stats: StreamStats;
   /** Rows arrived out of time order (e.g. keystrokes complete at key-up); sort on export. */
   needsSort: boolean;
+  /** Part numbers in file order. */
+  parts: number[];
 }
+
+/** Rows per part when a stream has to be re-cut because it's sorted on export. */
+const SORTED_PART_ROWS = 2000;
+
+const NO_STATS: StreamStats = { count: 0, firstT: null, lastT: null, intervalMs: null };
 
 /** Build the bundle for a finished (or exported-early) session. Reads every stream once for stats. */
 export async function buildBundle(
@@ -44,7 +67,8 @@ export async function buildBundle(
   readable: () => boolean = () => true,
 ): Promise<SessionBundle> {
   const plans: StreamPlan[] = [];
-  for (const { spec } of record.streams) plans.push(await planStream(store, record.id, spec));
+  for (const { spec, nextSeq } of record.streams)
+    plans.push(await planStream(store, record.id, spec, nextSeq));
 
   const manifest = manifestFor(record, status, store.kind);
   manifest.streams = plans.map((p) => streamInfo(p.stream, p.stats));
@@ -55,6 +79,20 @@ export async function buildBundle(
     manifest,
     files: plans.map((plan) => streamFile(store, record.id, plan, readable)),
   };
+}
+
+/**
+ * The manifest of a session still in progress, cheap enough to build while recording: stream
+ * statistics need a pass over all data, so they're placeholders (`count: 0`). Sent by sinks that
+ * upload during the session, so an abandoned one can be interpreted (spec/upload-protocol.md).
+ */
+export function checkpointManifest(
+  record: SessionRecord,
+  persistence: ChunkStore['kind'],
+): SessionManifest {
+  const manifest = manifestFor(record, 'incomplete', persistence);
+  manifest.streams = record.streams.map(({ spec }) => streamInfo(spec, NO_STATS));
+  return manifest;
 }
 
 /** The manifest-only stub of a withdrawn session: no streams, withdrawal recorded. */
@@ -113,13 +151,16 @@ async function planStream(
   store: ChunkStore,
   sessionId: string,
   stream: ResolvedStream,
+  nextSeq: number,
 ): Promise<StreamPlan> {
   const withIntervals = stream.kind === 'samples';
   const acc = new StatsAccumulator(withIntervals);
+  const parts: number[] = [];
   for await (const chunk of store.chunks(sessionId, stream.name)) {
+    parts.push(chunk.seq);
     for (const row of chunk.rows) acc.add(row[0] as number);
   }
-  if (acc.sorted) return { stream, stats: acc.result(), needsSort: false };
+  if (acc.sorted) return { stream, stats: acc.result(), needsSort: false, parts };
 
   // Rare: recompute stats over the sorted timestamps, so they describe the file as written.
   const ts: number[] = [];
@@ -129,7 +170,28 @@ async function planStream(
   ts.sort((a, b) => a - b);
   const sortedAcc = new StatsAccumulator(withIntervals);
   for (const t of ts) sortedAcc.add(t);
-  return { stream, stats: sortedAcc.result(), needsSort: true };
+  // Sorted rows are cut into new parts, numbered after the stored chunks, so they never collide
+  // with parts a sink already uploaded during the session.
+  const first = Math.max(nextSeq, (parts.at(-1) ?? -1) + 1);
+  const count = Math.ceil(ts.length / SORTED_PART_ROWS);
+  return {
+    stream,
+    stats: sortedAcc.result(),
+    needsSort: true,
+    parts: Array.from({ length: count }, (_, i) => first + i),
+  };
+}
+
+/** Encode rows exactly as they appear in the stream's file. */
+export function encodeRows(stream: ResolvedStream, rows: readonly unknown[][]): string {
+  const encode = stream.format === 'csv' ? csvRow : jsonlRow;
+  let text = '';
+  for (const row of rows) text += encode(stream.columns, row);
+  return text;
+}
+
+export function streamHeader(stream: ResolvedStream): string {
+  return stream.format === 'csv' ? csvHeader(stream.columns) : '';
 }
 
 function streamFile(
@@ -138,31 +200,46 @@ function streamFile(
   plan: StreamPlan,
   readable: () => boolean,
 ): BundleFile {
-  const { stream } = plan;
-  const encode = stream.format === 'csv' ? csvRow : jsonlRow;
+  const { stream, parts } = plan;
+  const header = streamHeader(stream);
+  async function* read(only?: ReadonlySet<number>): AsyncIterable<StreamPart> {
+    if (!readable()) {
+      throw new Error(
+        `bundle file ${stream.file} is no longer readable: local data was deleted after end(). Read files inside Sink.onEnd.`,
+      );
+    }
+    if (plan.needsSort) {
+      // Out-of-order streams are small event streams; sort them in memory (stable).
+      const rows: unknown[][] = [];
+      for await (const chunk of store.chunks(sessionId, stream.name)) rows.push(...chunk.rows);
+      rows.sort((a, b) => (a[0] as number) - (b[0] as number));
+      for (const [i, seq] of parts.entries()) {
+        if (only && !only.has(seq)) continue;
+        const slice = rows.slice(i * SORTED_PART_ROWS, (i + 1) * SORTED_PART_ROWS);
+        yield { stream: stream.name, seq, text: encodeRows(stream, slice) };
+      }
+      return;
+    }
+    for await (const chunk of store.chunks(sessionId, stream.name)) {
+      if (only && !only.has(chunk.seq)) continue;
+      yield { stream: stream.name, seq: chunk.seq, text: encodeRows(stream, chunk.rows) };
+    }
+  }
   return {
     path: stream.file,
     stream: stream.name,
+    header,
+    parts,
+    read,
     async *text() {
-      if (!readable()) {
-        throw new Error(
-          `bundle file ${stream.file} is no longer readable: local data was deleted after end(). Read files inside Sink.onEnd.`,
-        );
+      const pieces = read();
+      let started = false;
+      for await (const part of pieces) {
+        if (!started && header) yield header;
+        started = true;
+        yield part.text;
       }
-      if (stream.format === 'csv') yield csvHeader(stream.columns);
-      if (plan.needsSort) {
-        // Out-of-order streams are small event streams; sort them in memory (stable).
-        const rows: unknown[][] = [];
-        for await (const chunk of store.chunks(sessionId, stream.name)) rows.push(...chunk.rows);
-        rows.sort((a, b) => (a[0] as number) - (b[0] as number));
-        yield rows.map((row) => encode(stream.columns, row)).join('');
-        return;
-      }
-      for await (const chunk of store.chunks(sessionId, stream.name)) {
-        let piece = '';
-        for (const row of chunk.rows) piece += encode(stream.columns, row);
-        yield piece;
-      }
+      if (!started && header) yield header;
     },
   };
 }
