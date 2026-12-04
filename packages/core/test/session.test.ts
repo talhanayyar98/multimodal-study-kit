@@ -86,13 +86,16 @@ function setup(overrides: Partial<SessionConfig> = {}) {
 }
 
 describe('session lifecycle', () => {
-  it('never stamps a frame marker before the moment it was requested', async () => {
+  it.each([
+    ['before the marker was requested', -12],
+    ['ahead of the clock', 0.24],
+  ])('keeps markers in order when a frame’s time is %s', async (_, offset) => {
     const { time, config } = setup();
     const session = await createSession(config);
     await session.consent({ textVersion: 'v1', granted: [] });
     await session.start();
     time.advance(100);
-    const frameStart = time.perf - 12;
+    const frameStart = time.perf + offset;
     vi.stubGlobal('requestAnimationFrame', (callback: (ts: number) => void) => {
       queueMicrotask(() => {
         callback(frameStart);
@@ -101,6 +104,7 @@ describe('session lifecycle', () => {
     try {
       const clicked = session.mark('answer');
       expect(await session.markOnNextFrame('question_shown')).toBe(clicked);
+      expect(session.mark('next')).toBe(clicked);
     } finally {
       vi.unstubAllGlobals();
     }

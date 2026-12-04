@@ -641,7 +641,10 @@ export class Session {
       raf((ts) => {
         // A frame's timestamp is when the browser began it, and that can be before this call. But
         // nothing appears before it was rendered, so reaction times must never come out negative.
-        record(Math.max(called, this.#requireClock().fromPerf(ts)), 'frame');
+        // It can also be slightly ahead of the clock: Firefox rounds `performance.now()` down, but
+        // not frame times. Then the next marker would come out earlier than this one.
+        const clock = this.#requireClock();
+        record(Math.min(Math.max(called, clock.fromPerf(ts)), clock.now()), 'frame');
       });
     });
   }
