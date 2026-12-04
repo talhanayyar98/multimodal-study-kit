@@ -1,0 +1,31 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "entryPointStrategy": "packages",
+  "entryPoints": [
+    "../packages/core",
+    "../packages/sensors",
+    "../packages/face",
+    "../packages/react",
+    "../packages/jspsych"
+  ],
+  "packageOptions": {
+    "entryPoints": ["src/index.ts"],
+    "excludeInternal": true,
+    "excludePrivate": true,
+    "disableSources": true,
+    "groupOrder": ["Functions", "Classes", "Interfaces", "*"]
+  },
+  "plugin": ["typedoc-plugin-markdown"],
+  "out": "api",
+  "readme": "none",
+  "router": "module",
+  "hideBreadcrumbs": true,
+  "hidePageHeader": true,
+  "useCodeBlocks": true,
+  "parametersFormat": "table",
+  "interfacePropertiesFormat": "table",
+  "typeAliasPropertiesFormat": "table",
+  "treatWarningsAsErrors": true,
+  "disableSources": true,
+  "useHTMLAnchors": true
+}

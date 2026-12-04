@@ -1,0 +1,9 @@
+{
+  "$schema": "https://unpkg.com/@changesets/config@latest/schema.json",
+  "baseBranch": "main",
+  "access": "public",
+  "fixed": [["@mmstudykit/*"]],
+  "___experimentalUnsafeOptions_WILL_CHANGE_IN_PATCH": {
+    "onlyUpdatePeerDependentsWhenOutOfRange": true
+  }
+}

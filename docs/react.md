@@ -6,6 +6,12 @@ You write the task. `<Study>` adds the rest: consent, camera setup, pausing, rel
 
 ## Quickstart
 
+```sh
+npm install @mmstudykit/core @mmstudykit/react @mmstudykit/sensors @mmstudykit/face
+```
+
+> These packages are not published yet. Until then, use them from a clone of the repository.
+
 ```tsx
 'use client'; // only needed in Next.js
 import { httpSink } from '@mmstudykit/core';
@@ -53,7 +59,7 @@ function Task() {
 }
 ```
 
-`config` returns the same options as [`createSession()`](../README.md#quickstart). The face sensor also needs [its files in your public folder](face.md#setup).
+`config` returns the same options as [`createSession()`](getting-started.md#record-a-session). The face sensor also needs [its files in your public folder](face.md#setup).
 
 ## Participant IDs
 

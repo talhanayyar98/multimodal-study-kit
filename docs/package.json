@@ -1,0 +1,28 @@
+{
+  "name": "@mmstudykit/docs",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The documentation site: the guides in this repository plus an API reference.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "api": "typedoc",
+    "dev": "pnpm run api && vitepress dev",
+    "build": "pnpm run api && vitepress build",
+    "preview": "vitepress preview",
+    "typecheck": "tsc -p tsconfig.json",
+    "clean": "rm -rf dist api .vitepress/cache"
+  },
+  "devDependencies": {
+    "@mmstudykit/core": "workspace:*",
+    "@mmstudykit/face": "workspace:*",
+    "@mmstudykit/jspsych": "workspace:*",
+    "@mmstudykit/react": "workspace:*",
+    "@mmstudykit/sensors": "workspace:*",
+    "@types/node": "catalog:",
+    "typedoc": "catalog:",
+    "typedoc-plugin-markdown": "catalog:",
+    "typescript": "catalog:",
+    "vitepress": "catalog:"
+  }
+}

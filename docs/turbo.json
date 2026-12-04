@@ -1,0 +1,15 @@
+{
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "../packages/*/src/**",
+        "../spec/*.md",
+        "../python/mmstudykit/README.md",
+        "../apps/receiver/README.md",
+        "../*.md"
+      ]
+    }
+  }
+}

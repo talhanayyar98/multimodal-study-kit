@@ -11,7 +11,8 @@
     "build": "pnpm run assets && next build && node scripts/csp.mjs",
     "typecheck": "next typegen && tsc -p tsconfig.json",
     "test": "vitest run",
-    "clean": "rm -rf .next out public/mmstudykit-face"
+    "clean": "rm -rf .next out public/mmstudykit-face",
+    "gif": "pnpm run build && node scripts/gif.mjs"
   },
   "dependencies": {
     "@fontsource-variable/atkinson-hyperlegible-next": "catalog:",
@@ -33,6 +34,7 @@
     "ajv": "catalog:",
     "axe-core": "catalog:",
     "express": "catalog:",
+    "gifenc": "catalog:",
     "playwright": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",

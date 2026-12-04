@@ -1,0 +1,78 @@
+name: Release
+
+# Publishes every package when a version tag is pushed (docs/RELEASING.md). There are no tokens:
+# npm and PyPI trust this workflow, and record that the packages were built here.
+on:
+  push:
+    tags: ['v*']
+
+permissions: {}
+
+env:
+  TURBO_TELEMETRY_DISABLED: '1'
+  NEXT_TELEMETRY_DISABLED: '1'
+
+jobs:
+  check:
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  npm:
+    needs: check
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7 # No cache: what's published is built from scratch.
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: The tag is the version
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./packages/core/package.json').version")"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build:packages
+      # Skips versions that are already published, so a failed release can be run again.
+      - run: pnpm -r --filter './packages/*' publish --access public --no-git-checks
+      - uses: actions/upload-artifact@v7
+        with:
+          name: script-tag-files
+          path: packages/jspsych/dist/mmstudykit.*
+
+  pypi:
+    needs: check
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - run: pip install build
+      - run: python -m build python/mmstudykit
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: python/mmstudykit/dist
+          skip-existing: true
+
+  github:
+    needs: [npm, pypi]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: script-tag-files
+          path: files
+      - run: gh release create "$GITHUB_REF_NAME" files/* --verify-tag --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

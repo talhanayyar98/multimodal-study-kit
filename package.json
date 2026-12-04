@@ -12,16 +12,20 @@
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test --concurrency=1",
-    "lint": "pnpm run build:packages && eslint .",
-    "lint:fix": "pnpm run build:packages && eslint . --fix",
+    "lint": "pnpm run build:packages && node --max-old-space-size=4096 node_modules/eslint/bin/eslint.js .",
+    "lint:fix": "pnpm run build:packages && node --max-old-space-size=4096 node_modules/eslint/bin/eslint.js . --fix",
     "build:packages": "turbo run build --filter='./packages/*' --filter=@mmstudykit/receiver --output-logs=errors-only",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run build && pnpm run test",
     "clean": "turbo run clean && rm -rf .turbo",
-    "roundtrip": "node scripts/roundtrip.mjs"
+    "roundtrip": "node scripts/roundtrip.mjs",
+    "changeset": "changeset",
+    "version": "node scripts/version.mjs",
+    "licenses:check": "node scripts/licenses.mjs"
   },
   "devDependencies": {
+    "@changesets/cli": "catalog:",
     "@eslint/js": "catalog:",
     "eslint": "catalog:",
     "eslint-config-prettier": "catalog:",
