@@ -33,6 +33,11 @@ class MapStorage {
   }
 }
 
+// Node 26 has a real sessionStorage, which would carry one test's session into the next.
+beforeEach(() => {
+  vi.stubGlobal('sessionStorage', undefined);
+});
+
 /** Records bundles and, like any real sink, reads their files inside onEnd. */
 function captureSink() {
   const ended: SessionBundle[] = [];

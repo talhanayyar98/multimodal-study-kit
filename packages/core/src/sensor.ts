@@ -54,8 +54,8 @@ export interface SensorState {
   readonly error: string | null;
   /**
    * The failure's `code`, if the sensor set one on its error, so UIs can give specific help.
-   * Camera sensors use `permission-denied`, `permission-denied-system`, `not-found`, `in-use` and
-   * `insecure-context`.
+   * Camera sensors use `permission-denied`, `permission-denied-system`, `not-found`, `in-use`,
+   * `insecure-context` and `unsupported`.
    */
   readonly errorCode: string | null;
 }

@@ -97,7 +97,12 @@ export interface Strings {
 export type BrowserName = 'chromium' | 'firefox' | 'safari' | 'safariTouch';
 
 export type CameraProblem =
-  'permission-denied' | 'permission-denied-system' | 'not-found' | 'in-use' | 'insecure-context';
+  | 'permission-denied'
+  | 'permission-denied-system'
+  | 'not-found'
+  | 'in-use'
+  | 'insecure-context'
+  | 'unsupported';
 
 export type CameraAdvice =
   'waiting' | 'no-face' | 'dark' | 'bright' | 'closer' | 'back' | 'centre' | 'good';
@@ -155,6 +160,8 @@ export const english: Strings = {
     'not-found': 'No camera was found. Connect one, or open its cover, then try again.',
     'in-use':
       'Another app is using the camera. Close video calls and other camera apps, then try again.',
+    unsupported:
+      'This browser can’t analyse the camera picture. Open this page in another browser, such as Chrome.',
     'insecure-context':
       'Cameras only work on secure pages. Check that the address starts with https.',
     other: 'Something went wrong while starting it. Trying again often helps.',

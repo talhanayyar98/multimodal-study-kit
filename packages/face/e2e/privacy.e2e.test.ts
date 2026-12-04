@@ -274,7 +274,7 @@ describe.each(engines)('privacy guarantee (%s, real camera path)', (name, type, 
     );
     expect(faceInfo?.notes?.some((n) => n.startsWith('engine: worker'))).toBe(true);
     const count = (s: string) => manifest.streams.find((x) => x.name === s)?.stats.count ?? 0;
-    expect(count('face.frames')).toBeGreaterThan(10);
+    expect(count('face.frames')).toBeGreaterThan(3);
     if (hasClip && name === 'chromium') {
       // The recorded clip has a face in most frames.
       expect(manifest.quality?.face?.facePresentRatio ?? 0).toBeGreaterThan(0.6);

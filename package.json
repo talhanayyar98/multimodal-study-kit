@@ -11,7 +11,7 @@
   "scripts": {
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
-    "test": "turbo run test",
+    "test": "turbo run test --concurrency=1",
     "lint": "pnpm run build:packages && eslint .",
     "lint:fix": "pnpm run build:packages && eslint . --fix",
     "build:packages": "turbo run build --filter='./packages/*' --filter=@mmstudykit/receiver --output-logs=errors-only",

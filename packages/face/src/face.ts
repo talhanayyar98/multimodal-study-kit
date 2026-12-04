@@ -3,7 +3,7 @@ import type { Sensor, SensorContext } from '@mmstudykit/core';
 import { MEDIAPIPE_VERSION, MODEL, resolveAssets } from './assets.js';
 import { startMainBackend, startWorkerBackend } from './backend.js';
 import type { Backend } from './backend.js';
-import { formatOf, openCamera } from './camera.js';
+import { formatOf, openCamera, playVideo, requireWebGl } from './camera.js';
 import type { CameraFormat } from './camera.js';
 import { BLENDSHAPE_NAMES, blendshapeColumn } from './extract.js';
 import {
@@ -21,6 +21,23 @@ import { FACE_PACKAGE, FACE_VERSION } from './version.js';
 export interface FaceSensor extends Sensor {
   /** The camera stream while running (e.g. for a mirrored preview), or null. */
   readonly stream: MediaStream | null;
+}
+
+/** On the page, because WebKit doesn't play videos that aren't. One transparent pixel. */
+function hiddenVideo(): HTMLVideoElement {
+  const video = document.createElement('video');
+  video.muted = true;
+  video.playsInline = true;
+  video.setAttribute('aria-hidden', 'true');
+  Object.assign(video.style, {
+    position: 'fixed',
+    width: '1px',
+    height: '1px',
+    opacity: '0.01',
+    pointerEvents: 'none',
+  });
+  document.body.append(video);
+  return video;
 }
 
 const BLENDSHAPE_COLUMNS = BLENDSHAPE_NAMES.map(blendshapeColumn);
@@ -44,6 +61,8 @@ export function face(options: FaceOptions = {}): FaceSensor {
   let backend: Backend | null = null;
   let stream: MediaStream | null = null;
   let ownsStream = false;
+  /** Cancelled by release(), so a camera can't come on after the sensor was paused or stopped. */
+  let opening: AbortController | null = null;
   let video: HTMLVideoElement | null = null;
   let loopStop: (() => void) | null = null;
   let qualityTimer: ReturnType<typeof setInterval> | undefined;
@@ -54,6 +73,8 @@ export function face(options: FaceOptions = {}): FaceSensor {
   let landmarkCounter = 0;
   let withLandmarks = false;
   let failed = false;
+  /** Reported live until the camera works again, so participants can fix it. */
+  let problem: string | null = null;
   let blocked: string[] = [];
   let cameraFormat: CameraFormat | null = null;
   let suspicionNoted = false;
@@ -190,18 +211,21 @@ export function face(options: FaceOptions = {}): FaceSensor {
   };
 
   const acquire = async (): Promise<void> => {
-    if (r.source) {
-      stream = typeof r.source === 'function' ? await r.source() : r.source;
-      ownsStream = false;
-    } else {
-      stream = await openCamera(r.camera);
-      ownsStream = true;
+    opening?.abort();
+    const { signal } = (opening = new AbortController());
+    const given = typeof r.source === 'function' ? await r.source() : r.source;
+    const opened = given ?? (await openCamera(r.camera));
+    if (signal.aborted) {
+      // Paused or stopped while the permission prompt was open: don't leave the camera on.
+      if (!given) for (const track of opened.getTracks()) track.stop();
+      throw new Error('cancelled');
     }
-    const v = (video ??= document.createElement('video'));
-    v.muted = true;
-    v.playsInline = true;
+    stream = opened;
+    ownsStream = !given;
+    const v = (video ??= hiddenVideo());
     v.srcObject = stream;
-    await v.play();
+    await playVideo(v, signal);
+    problem = null;
     const fmt = formatOf(stream);
     if (!cameraFormat) {
       cameraFormat = fmt;
@@ -209,14 +233,12 @@ export function face(options: FaceOptions = {}): FaceSensor {
         `camera delivered ${fmt.width ?? '?'}×${fmt.height ?? '?'} at ${fmt.frameRate ?? '?'} fps`,
       );
     }
-    stream.getVideoTracks()[0]?.addEventListener('ended', () => {
-      note('camera track ended (unplugged or permission revoked)');
-      ctx?.reportQuality({ error: 'the camera was disconnected' });
-    });
     loopStop = startLoop(v);
   };
 
   const release = () => {
+    opening?.abort();
+    opening = null;
     loopStop?.();
     loopStop = null;
     if (ownsStream) for (const track of stream?.getTracks() ?? []) track.stop();
@@ -228,11 +250,16 @@ export function face(options: FaceOptions = {}): FaceSensor {
   const emitQuality = () => {
     const c = ctx;
     if (!c) return;
+    if (problem === null && stream?.getVideoTracks()[0]?.readyState === 'ended') {
+      note('camera track ended (unplugged or permission revoked)');
+      problem = 'the camera was disconnected';
+    }
     const t = c.clock.now();
     const row = { t, ...quality.takeWindow(t) };
     c.emit('face.quality', row);
     const [x, y, width] = box ?? [null, null, null];
-    c.reportQuality({ ...row, face_x: x, face_y: y, face_width: width });
+    const live = { ...row, face_x: x, face_y: y, face_width: width };
+    c.reportQuality(problem === null ? live : { ...live, error: problem });
   };
 
   return {
@@ -280,12 +307,15 @@ export function face(options: FaceOptions = {}): FaceSensor {
       quality = new QualityTracker(context.clock.now());
       failed = false;
       blocked = [];
+      problem = null;
+      requireWebGl();
+      context.signal.addEventListener('abort', release, { once: true });
       // Camera first: the permission prompt is what the participant sees right after consenting.
-      await acquire();
-      if (context.signal.aborted) {
-        // Cancelled while the permission prompt was open: don't leave the camera on.
+      try {
+        await acquire();
+      } catch (error) {
         release();
-        throw new Error('cancelled');
+        throw error;
       }
       const init: EngineInit = {
         assets: resolveAssets(r.assets, document.baseURI),
@@ -300,30 +330,37 @@ export function face(options: FaceOptions = {}): FaceSensor {
         note,
         fatal: (message: string) => {
           failed = true;
+          problem = message;
           note(`face pipeline stopped: ${message}`);
           context.reportQuality({ error: message });
         },
       };
       const canWorker = typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined';
+      let engine: Backend;
       try {
         if (r.backend === 'worker' || (r.backend === 'auto' && canWorker)) {
           try {
-            backend = await startWorkerBackend(init, hooks, r.initTimeoutMs);
+            engine = await startWorkerBackend(init, hooks, r.initTimeoutMs);
           } catch (error) {
             if (r.backend === 'worker') throw error;
             note(
               `worker unavailable (${error instanceof Error ? error.message : String(error)}); running on the main thread`,
             );
-            backend = await startMainBackend(init, hooks, r.initTimeoutMs);
+            engine = await startMainBackend(init, hooks, r.initTimeoutMs);
           }
         } else {
-          backend = await startMainBackend(init, hooks, r.initTimeoutMs);
+          engine = await startMainBackend(init, hooks, r.initTimeoutMs);
         }
       } catch (error) {
         release();
         throw error;
       }
-      const ready = backend.ready;
+      if (context.signal.aborted) {
+        await engine.close();
+        throw new Error('cancelled');
+      }
+      backend = engine;
+      const ready = engine.ready;
       note(
         `engine: ${backend.kind === 'worker' ? 'worker' : 'main thread'}, ${ready.delegate} delegate, ` +
           `model ${ready.modelVerified === true ? 'SHA-256 verified' : 'not verified (no WebCrypto)'}, init ${Math.round(ready.initMs)} ms`,
@@ -342,9 +379,10 @@ export function face(options: FaceOptions = {}): FaceSensor {
       if (!ctx) return;
       quality.restart(ctx.clock.now());
       acquire().catch((error: unknown) => {
-        note(
-          `camera could not be reopened after pause: ${error instanceof Error ? error.message : String(error)}`,
-        );
+        const message = error instanceof Error ? error.message : String(error);
+        if (message === 'cancelled') return; // Paused again, or ended, before it was open.
+        problem = message;
+        note(`camera could not be reopened after pause: ${message}`);
       });
     },
 

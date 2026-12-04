@@ -35,7 +35,8 @@ jobs:
       - run: pnpm run lint
       - run: pnpm run typecheck
       - run: pnpm run build
-      - run: pnpm run test
+      # Firefox only has WebGL, which MediaPipe needs, when there's a screen.
+      - run: xvfb-run -a pnpm run test
 
   python:
     name: Python ${{ matrix.python }} · mypy, unit

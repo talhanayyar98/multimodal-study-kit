@@ -641,7 +641,7 @@ Main-thread overhead numbers move to M5 benchmarks.
 
 Playwright has no fake camera for WebKit, so there the participant doesn't allow the camera.
 
-Tests: core 151, sensors 60, face 56, React 41, demo 9, receiver 6, vanilla example 1. `pnpm roundtrip` also loads a session that went through the receiver.
+Tests: core 151, sensors 60, face 65, React 41, demo 9, receiver 6, vanilla example 1. `pnpm roundtrip` also loads a session that went through the receiver.
 
 Changes from the plan, found while building:
 
@@ -649,6 +649,7 @@ Changes from the plan, found while building:
 - **The same light colours for everyone.** Following the device's dark mode would show participants different screens.
 - **No live hints during the task** ("look at the screen"), because they would change the behaviour being measured. A camera that stops is mentioned quietly in the bar, and the task stays on screen.
 - **Pausing covers the task**, so nobody reads on unrecorded.
+- **The face sensor now fails early and lets go of the camera.** The first CI run on Linux showed that MediaPipe needs WebGL even on the CPU, and only finds out at the first frame. A browser without WebGL is now recognised before the camera prompt. One that only lacks it in workers falls back to the main thread. The camera also goes off if someone pauses or leaves while it's still opening, and a camera that never shows a picture counts as a problem after 10 s.
 - **Frame markers can't precede their call** (§2.3). The Firefox run showed a question "appearing" before the click that brought it up.
 
 Known limitations:
@@ -656,6 +657,7 @@ Known limitations:
 - After a reload, the recording continues, but the task starts from its first step unless the study saves its own progress.
 - The instructions for unblocking a camera follow each browser's current menus and need a look when those change.
 - Safari with a real camera hasn't been tested yet, on the Mac or the iPad.
+- CI runs the face sensor in Chromium and Firefox. Playwright's WebKit for Linux can't play its video reliably, so WebKit is covered on a Mac only.
 
 ### M4 — Ecosystem
 

@@ -34,6 +34,43 @@ export async function openCamera(req: {
   }
 }
 
+/** MediaPipe needs WebGL even when it computes on the CPU. Some browsers have it turned off. */
+export function requireWebGl(): void {
+  const canvas = document.createElement('canvas');
+  const gl = canvas.getContext('webgl2') ?? canvas.getContext('webgl');
+  if (!gl) throw cameraError('unsupported', 'this browser has no WebGL, which MediaPipe needs');
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
+}
+
+/**
+ * Start playing the camera picture. Some cameras open but never show one, e.g. when another app
+ * uses them, and then `play()` waits forever.
+ */
+export async function playVideo(
+  video: HTMLVideoElement,
+  signal: AbortSignal,
+  timeoutMs = 10_000,
+): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const given = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(cameraError('in-use', 'the camera opened but shows no picture'));
+    }, timeoutMs);
+    signal.addEventListener(
+      'abort',
+      () => {
+        reject(new Error('cancelled'));
+      },
+      { once: true },
+    );
+  });
+  try {
+    await Promise.race([video.play(), given]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** An error with a `code`, which core passes on so UIs can give specific help. */
 function cameraError(code: string | null, message: string, cause?: unknown): Error {
   const error = new Error(message, { cause });

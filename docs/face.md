@@ -83,6 +83,7 @@ All streams are joined on `t`, the session time of the camera frame: rVFC `captu
 ## Engine and performance
 
 - **Where it runs:** a classic worker by default, falling back to the main thread. See [face-worker.md](face-worker.md) for the measurements behind this.
+- **WebGL is required**, even on the CPU, because MediaPipe uses it to read the picture. Without it, the sensor fails to start with the code `unsupported`, before anyone is asked for their camera.
 - **Delegate:** CPU by default. The GPU option falls back to CPU if it fails, and if a frame aborts mid-session the engine rebuilds once with the other delegate.
 - **Frame rate:** `fps` (default 15) is the processing rate. A 30 fps camera yields every second frame. If the engine is still busy, a frame is dropped rather than queued, so latency stays bounded. Both counts are in `face.quality`.
 - **Background tabs:** browsers stop delivering video frames to hidden tabs, so there are no `face.frames` rows while the tab is hidden. `page.events` (visibility) explains the gap.

@@ -51,6 +51,20 @@ function context2d(c: AnyCanvas, readback: boolean): Canvas2D {
   return ctx;
 }
 
+/**
+ * MediaPipe needs WebGL even when it computes on the CPU, and only finds out at the first frame.
+ * Some browsers have it on the page but not in workers: failing here lets the page take over.
+ */
+function requireWebGl(): void {
+  const canvas = makeCanvas(1, 1);
+  // The union of both canvas types has no common getContext signature.
+  const context = (kind: 'webgl2' | 'webgl') =>
+    (canvas as HTMLCanvasElement).getContext(kind) as WebGLRenderingContext | null;
+  const gl = context('webgl2') ?? context('webgl');
+  if (!gl) throw new Error('no WebGL');
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
+}
+
 async function sha256Hex(buf: ArrayBuffer): Promise<string | null> {
   const subtle = (globalThis as { crypto?: { subtle?: SubtleCrypto } }).crypto?.subtle;
   if (!subtle) return null;
@@ -94,6 +108,7 @@ export class Engine {
     note: (text: string) => void,
   ): Promise<{ engine: Engine; ready: EngineReady }> {
     const t0 = performance.now();
+    requireWebGl();
     const res = await fetch(init.assets.model);
     if (!res.ok)
       throw new Error(`model download failed: HTTP ${res.status} for ${init.assets.model}`);

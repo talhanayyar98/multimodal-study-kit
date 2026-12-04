@@ -1,6 +1,16 @@
 import { playwright } from '@vitest/browser-playwright';
 import { defineConfig } from 'vitest/config';
 
+/**
+ * Playwright's WebKit for Linux (CI) plays video through GStreamer, which often never starts, and
+ * has no WebGL in workers. Safari has neither problem: on a Mac, these tests run in WebKit too.
+ */
+const browsers = [
+  { browser: 'chromium' as const },
+  { browser: 'firefox' as const },
+  ...(process.platform === 'linux' ? [] : [{ browser: 'webkit' as const }]),
+];
+
 export default defineConfig({
   test: {
     projects: [
@@ -34,7 +44,7 @@ export default defineConfig({
             enabled: true,
             headless: true,
             provider: playwright(),
-            instances: [{ browser: 'chromium' }, { browser: 'firefox' }, { browser: 'webkit' }],
+            instances: browsers,
           },
         },
       },
