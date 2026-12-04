@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { Suspense, use, useDeferredValue, useEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ChangeEvent, ReactNode } from 'react';
 
 import { clock, duration, firstAt } from '../lib/draw';
 import { finished } from '../lib/finished';
@@ -37,10 +37,13 @@ export function Viewer(): ReactNode {
       setStatus(error instanceof Error ? error.message : String(error));
     }
   }
-  const chosen = (list: FileList | null) => {
-    if (!list?.length) return;
+  const chosen = (event: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? []);
+    // So that choosing the same file again counts as a change.
+    event.target.value = '';
+    if (!files.length) return;
     setStatus('Opening…');
-    void load(new Map(Array.from(list, (f) => [f.webkitRelativePath || f.name, f])));
+    void load(new Map(files.map((f) => [f.webkitRelativePath || f.name, f])));
   };
 
   useEffect(() => {
@@ -100,9 +103,6 @@ export function Viewer(): ReactNode {
             Choose a folder
           </button>
         </p>
-        <p role="status" className="problem">
-          {status}
-        </p>
         <p className="quiet">
           It’s read on this computer and isn’t uploaded.{' '}
           {!opened && (
@@ -111,26 +111,12 @@ export function Viewer(): ReactNode {
             </>
           )}
         </p>
-        <input
-          ref={zip}
-          type="file"
-          accept=".zip"
-          multiple
-          hidden
-          onChange={(event) => {
-            chosen(event.target.files);
-          }}
-        />
-        <input
-          ref={folder}
-          type="file"
-          webkitdirectory=""
-          hidden
-          onChange={(event) => {
-            chosen(event.target.files);
-          }}
-        />
+        <input ref={zip} type="file" accept=".zip" multiple hidden onChange={chosen} />
+        <input ref={folder} type="file" webkitdirectory="" hidden onChange={chosen} />
       </section>
+      <p role="status" className="status">
+        {status}
+      </p>
     </>
   );
 }

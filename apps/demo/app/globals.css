@@ -313,8 +313,20 @@ header + .drop {
   margin-top: 0;
 }
 
-.problem {
+/* Visible wherever on the page a file was dropped. */
+.status {
+  bottom: 0;
   font-weight: 600;
+  margin: 0;
+  position: sticky;
+}
+
+.status:not(:empty) {
+  background: var(--ink);
+  border-radius: 0.5rem 0.5rem 0 0;
+  color: #fff;
+  margin-top: 1rem;
+  padding: 0.75rem 1.25rem;
 }
 
 .drop .call {

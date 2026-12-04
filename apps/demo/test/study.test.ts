@@ -320,18 +320,31 @@ describe.each(engines)('demo study ($name)', ({ type, camera, launch }) => {
     await title('P002').waitFor();
     await page.getByText('their data was deleted').waitFor();
 
+    // The message is visible wherever they are on the page, and what was open stays open.
     const photo = { name: 'photo.zip', mimeType: 'application/zip', buffer: Buffer.from('no') };
     await page.locator('input[accept]').setInputFiles(photo);
-    await page.getByText('photo.zip is damaged').waitFor();
+    const message = page.getByText('photo.zip is damaged');
+    await message.waitFor();
+    await page.locator('.viewer').evaluate((el) => {
+      el.style.paddingBottom = '2000px'; // Like a recording with a long page.
+      scrollTo(0, 0);
+    });
+    const box = await message.boundingBox();
+    expect(box && box.y + box.height).toBeLessThanOrEqual(800);
     await title('P002').waitFor();
+    await accessible(page);
+    // The next recording replaces the message.
+    await page.locator('input[webkitdirectory]').setInputFiles(fixtures);
+    await title('P001').waitFor();
+    await expect.poll(() => message.count()).toBe(0);
 
     // Playwright can only drop real files in Chromium.
     if (type === chromium) {
       const cdp = await page.context().newCDPSession(page);
-      const data = { items: [], files: [join(fixtures, 'minimal')], dragOperationsMask: 1 };
+      const data = { items: [], files: [join(fixtures, 'withdrawn')], dragOperationsMask: 1 };
       for (const event of ['dragEnter', 'dragOver', 'drop'] as const)
         await cdp.send('Input.dispatchDragEvent', { type: event, x: 5, y: 5, data });
-      await title('P001').waitFor();
+      await title('P002').waitFor();
     }
     expect(escaped).toEqual([]);
     expect(problems).toEqual([]);
