@@ -2,6 +2,19 @@
   "name": "@mmstudykit/core",
   "version": "0.0.0",
   "description": "Session, clock, streams, markers, recorder and export for multimodal-study-kit.",
+  "keywords": [
+    "behavioral-research",
+    "online-experiments",
+    "data-collection",
+    "privacy"
+  ],
+  "homepage": "https://talhanayyar98.github.io/multimodal-study-kit/getting-started",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/talhanayyar98/multimodal-study-kit.git",
+    "directory": "packages/core"
+  },
+  "bugs": "https://github.com/talhanayyar98/multimodal-study-kit/issues",
   "license": "Apache-2.0",
   "type": "module",
   "sideEffects": false,
@@ -34,5 +47,8 @@
   },
   "dependencies": {
     "fflate": "catalog:"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

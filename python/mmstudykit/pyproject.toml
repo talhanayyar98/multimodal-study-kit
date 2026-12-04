@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "mmstudykit"
-version = "0.0.0"
+dynamic = ["version"]
 description = "Load multimodal-study-kit session bundles into pandas DataFrames."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -14,7 +14,7 @@ dependencies = [
     "pandas>=2.2",
 ]
 classifiers = [
-    "Development Status :: 2 - Pre-Alpha",
+    "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
     "Programming Language :: Python :: 3",
     "Topic :: Scientific/Engineering",
@@ -23,6 +23,13 @@ classifiers = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "mypy>=2.4", "pandas-stubs>=2.2"]
+
+[project.urls]
+Documentation = "https://talhanayyar98.github.io/multimodal-study-kit/python"
+Source = "https://github.com/talhanayyar98/multimodal-study-kit"
+
+[tool.hatch.version]
+path = "src/mmstudykit/_version.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/mmstudykit"]

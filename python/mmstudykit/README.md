@@ -2,7 +2,11 @@
 
 Load session bundles exported by [multimodal-study-kit](../../README.md) into pandas.
 
-> **Pre-alpha.** Not on PyPI yet. See [`PLAN.md`](../../PLAN.md).
+```sh
+pip install mmstudykit
+```
+
+> This package is not published yet. Until then, install it from a clone: `pip install ./python/mmstudykit`.
 
 ```python
 from mmstudykit import load_session
