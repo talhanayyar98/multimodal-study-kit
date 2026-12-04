@@ -6,12 +6,15 @@ import io
 import json
 import os
 import zipfile
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
+from . import _align
+from ._align import Method
 from ._version import FORMAT, SUPPORTED_SCHEMA_MAJOR, is_supported_schema
 
 __all__ = ["BundleError", "Session", "UnsupportedSchemaError", "load_session"]
@@ -210,6 +213,97 @@ class Session:
                 return dict(info)
         raise KeyError(name)
 
+    def marker_table(self, name: str) -> pd.DataFrame:
+        """Every marker with this name, with one column per value in its data.
+
+        The index is the marker's time. With jsPsych, ``marker_table("trial")`` is one row per
+        trial: condition, response, reaction time and everything else jsPsych recorded.
+        """
+        markers = self.markers
+        found = markers[markers["name"] == name]
+        if found.empty:
+            have = ", ".join(map(repr, sorted(markers["name"].unique()))) or "none"
+            raise KeyError(f"no marker named {name!r} (have: {have})")
+        records = [data if isinstance(data, dict) else {} for data in found["data"]]
+        return pd.DataFrame(records, index=pd.Index(found["t"], name="t"))
+
+    def align(
+        self,
+        streams: str | Sequence[str],
+        rate_hz: float,
+        *,
+        method: Method = "nearest",
+        max_gap_ms: float | None = 100,
+    ) -> pd.DataFrame:
+        """Put streams on one regular time grid, from the start to the end of the session.
+
+        Returns ``t`` and one column per stream column, such as ``face.headpose.yaw``. Values are
+        never carried across a pause or a page reload: there, they are missing.
+
+        Args:
+            rate_hz: Rows per second.
+            method: ``nearest`` sample, ``previous`` sample, or ``linear`` between the two
+                neighbours (for numbers; other columns take the nearest sample).
+            max_gap_ms: Leave a value missing if the sample is further away than this, or for
+                ``linear``, if the neighbours are further apart. ``None``: no limit. The pointer
+                only reports when it moves, so to carry its position forward use
+                ``method="previous", max_gap_ms=None``.
+        """
+        ends = [info["stats"]["lastT"] for info in self.manifest.get("streams", [])]
+        at = _align.grid(0, max((t for t in ends if t is not None), default=-1), rate_hz)
+        return _align.join(self._sample(_names(streams), at, method, max_gap_ms), t=at)
+
+    def epochs(
+        self,
+        marker: str,
+        window: tuple[float, float],
+        streams: str | Sequence[str],
+        *,
+        rate_hz: float | None = None,
+        method: Method = "nearest",
+        max_gap_ms: float | None = 100,
+    ) -> pd.DataFrame:
+        """Cut a window around every marker with this name.
+
+        Returns a long table: ``epoch`` (0, 1, …), ``time`` (ms from the marker), ``t`` (session
+        time), the marker's data (``marker.condition``, …) and the streams' columns
+        (``face.headpose.yaw``, …).
+
+        Args:
+            marker: Marker name, such as ``trial`` or ``stimulus_onset``.
+            window: Start and end in ms from the marker, such as ``(-500, 3000)``.
+            rate_hz: Give every epoch the same regular times, so you can average over epochs.
+                By default you get the rows as they were recorded.
+            method, max_gap_ms: See :meth:`align`. Only used with ``rate_hz``.
+        """
+        if not window[0] < window[1]:
+            raise ValueError(f"window must be (start, end) with start before end, not {window}")
+        table = self.marker_table(marker)
+        around = table.index.to_numpy(dtype=np.float64)
+        tables = {name: self.streams[name] for name in _names(streams)}
+        if rate_hz is None:
+            epoch, at, parts = _align.recorded(tables, around, window)
+            parts = {name: part.drop(columns="t") for name, part in parts.items()}
+        else:
+            times = _align.grid(*window, rate_hz)
+            epoch = np.repeat(np.arange(len(around)), len(times))
+            at = around[epoch] + np.tile(times, len(around))
+            parts = self._sample(tables, at, method, max_gap_ms)
+        data = {"marker": _align.take(table, epoch)}
+        return _align.join(data | parts, epoch=epoch, time=at - around[epoch], t=at)
+
+    def _sample(
+        self, streams: Iterable[str], at: _align.Floats, method: Method, max_gap_ms: float | None
+    ) -> dict[str, pd.DataFrame]:
+        stopped = _align.stops(self.manifest)
+        out = {}
+        for name in streams:
+            table = self.streams[name]
+            numbers = [c["name"] for c in self.stream_info(name)["columns"] if c["type"] == "number"]
+            values = _align.sample(table, at, stopped, numbers, method, max_gap_ms)
+            out[name] = values.drop(columns="t")
+        return out
+
     def close(self) -> None:
         self._source.close()
 
@@ -226,6 +320,13 @@ class Session:
 
     def __repr__(self) -> str:
         return f"Session(id={self.id!r}, participant_id={self.participant_id!r}, status={self.status!r}, streams={len(self.streams)})"
+
+
+def _names(streams: str | Sequence[str]) -> list[str]:
+    names = [streams] if isinstance(streams, str) else list(streams)
+    if not names:
+        raise ValueError("name at least one stream")
+    return names
 
 
 def load_session(path: str | os.PathLike[str]) -> Session:
