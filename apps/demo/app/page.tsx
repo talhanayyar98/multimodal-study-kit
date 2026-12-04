@@ -41,6 +41,12 @@ export default function Home(): ReactNode {
       <pre tabIndex={0} aria-label="Example code">
         <code>{CODE}</code>
       </pre>
+
+      <h2>See what was recorded</h2>
+      <p>
+        <Link href="/view/">Open a recording</Link> to check it and look at every moment. It stays
+        on your computer.
+      </p>
     </main>
   );
 }
