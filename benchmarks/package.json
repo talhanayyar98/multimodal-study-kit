@@ -1,0 +1,23 @@
+{
+  "name": "@mmstudykit/benchmarks",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Measures timing and main-thread cost in real browsers and writes docs/benchmarks.md.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "bench": "node run.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "tables": "node tables.mjs"
+  },
+  "devDependencies": {
+    "@mmstudykit/core": "workspace:*",
+    "@mmstudykit/face": "workspace:*",
+    "@mmstudykit/sensors": "workspace:*",
+    "ajv": "catalog:",
+    "esbuild": "catalog:",
+    "playwright": "catalog:",
+    "prettier": "catalog:",
+    "typescript": "catalog:"
+  }
+}
