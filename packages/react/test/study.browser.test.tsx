@@ -307,6 +307,14 @@ describe('<Study>', () => {
     await button('Continue').click();
     await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
     expect(camera.on).toBe(true);
+
+    // Deciding whether to leave is a pause, too.
+    await button('Leave study').click();
+    await expect.element(heading('Leave the study?')).toBeVisible();
+    expect(camera.on).toBe(false);
+    await button('Stay in the study').click();
+    await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
+    expect(camera.on).toBe(true);
   });
 
   it('deletes everything when someone leaves, and keeps trying if a server can’t be reached', async () => {
