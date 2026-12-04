@@ -238,6 +238,8 @@ describe('<Study>', () => {
   it('explains a blocked camera, tries again, and checks the picture', async () => {
     const camera = fakeCamera('permission-denied', 'in-use');
     camera.quality = { ...GOOD, face_width: 0.05 };
+    const stream = new MediaStream();
+    Object.assign(camera, { stream });
     const { sink, result } = recordingSink();
     show({ sensors: [camera], sinks: [sink] });
     await agree();
@@ -256,9 +258,12 @@ describe('<Study>', () => {
     await accessible();
     camera.quality = { ...GOOD };
     await expect.element(page.getByText('You’re all set.')).toBeVisible();
+    const preview = document.querySelector('video');
+    expect(preview?.srcObject).toBe(stream);
     await button('Continue').click();
 
     await button('Done').click();
+    expect(preview?.srcObject).toBeNull(); // Or the sensor gets no pictures for a while.
     const { streams } = await result;
     expect(streams['task.markers']?.map((m) => [m.name, m.data])).toEqual([
       ['camera_check', expect.objectContaining({ passed: true, brightness: 0.5 })],

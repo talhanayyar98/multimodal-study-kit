@@ -117,7 +117,7 @@ The stylesheet is in a cascade layer, so your own rules win without `!important`
 - `<CameraCheck>` and `<CameraPreview>`
 - `<StudyBar>`, or its parts `<SensorStatus>` and `<PauseControls>`
 - `useSensorQuality(sensorId)`: live quality, about once per second
-- `useCameraPreview()`: the live camera picture as a `MediaStream`
+- `useCameraPreview()`: the live camera picture as a `MediaStream`. When you remove a video that showed it, set its `srcObject` to `null`, or the face sensor can miss pictures for a while
 
 ## Data left on a device
 
