@@ -1,4 +1,4 @@
-# Demo study
+# Demo study and researcher view
 
 A complete example study: consent, camera check, a short text, three questions, and a look at what was recorded. It's built with [`@mmstudykit/react`](../../docs/react.md) and exported as plain files, so any web server can host it.
 
@@ -15,5 +15,13 @@ NEXT_PUBLIC_UPLOAD_URL=https://data.example.org pnpm --filter @mmstudykit/demo b
 ```
 
 Start with [`components/reading-study.tsx`](components/reading-study.tsx) (the study) and [`components/reading-task.tsx`](components/reading-task.tsx) (the task and its markers).
+
+## Researcher view
+
+`/view/` opens recordings: a zip, its folder, or a folder with every participant. It lists what to check before you use the data, such as pauses, time in other tabs, or no face in front of the camera. Below, every stream is on one timeline, with the data as a table. Nothing is uploaded.
+
+The code is in [`components/viewer.tsx`](components/viewer.tsx), and [`lib/check.ts`](lib/check.ts) decides what is worth checking.
+
+## Security
 
 Every exported page has a strict Content-Security-Policy ([`scripts/csp.mjs`](scripts/csp.mjs)). The browser then refuses to contact anything except this site and your upload server.

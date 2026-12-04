@@ -5,7 +5,7 @@
 Add webcam face features, pointer movement, keystroke timing, page events and task markers to any web study in a few lines. Everything is recorded on one shared clock and exported as a documented bundle that loads into Python or R in one line.
 
 > [!WARNING]
-> **Pre-alpha, M3 of 5.** Recording, consent, the React components, uploads, the zip export and the Python loader work and are tested on Chromium, Firefox and WebKit. Still open: checking the sign of the head-pose angles and face detection in CI, which both wait for a recorded test clip. Nothing is published to npm or PyPI yet. The examples below are kept true to the code.
+> **Pre-alpha, M4 of 5.** Recording, consent, the React and jsPsych packages, uploads, the zip export, the researcher view and the Python package work and are tested on Chromium, Firefox and WebKit. Still open: checking the sign of the head-pose angles and face detection in CI, which both wait for a recorded test clip. Nothing is published to npm or PyPI yet. The examples below are kept true to the code.
 
 ## Why
 
@@ -36,6 +36,21 @@ You write the task. `<Study>` adds consent, camera setup, pausing, reloads, savi
 ```
 
 See [docs/react.md](docs/react.md) for the whole example, and try it with `pnpm --filter @mmstudykit/demo dev`.
+
+### With jsPsych
+
+Works with a plain HTML page and your existing jsPsych 8 timeline. Every trial becomes a marker on the session clock.
+
+```js
+const jsPsych = initJsPsych({ extensions: [{ type: mmsk.StudyExtension }] });
+
+jsPsych.run({
+  extensions: [{ type: mmsk.StudyExtension }],
+  timeline: [consent, ...yourTrials], // consent: a mmsk.ConsentTrial
+});
+```
+
+See [docs/jspsych.md](docs/jspsych.md), and [`examples/jspsych`](examples/jspsych) for a complete reaction time task.
 
 ### Without a framework
 
@@ -79,16 +94,22 @@ is a complete study page that handles this.
 
 To upload sessions instead of downloading them, use `httpSink()` with [the receiver](apps/receiver/README.md) or any server that implements the [upload protocol](spec/upload-protocol.md).
 
+### Look at a recording
+
+The demo has a researcher view: drop a zip or a folder on it, and it lists what to check and shows every stream on one timeline. The files stay on your computer. Start it with `pnpm --filter @mmstudykit/demo dev` and open `/view/`.
+
 ### Analyse the data
 
 ```python
 from mmstudykit import load_session
 s = load_session("session_abc123.zip")
 s.streams["pointer.move"]                                     # pandas DataFrame, t = session ms
-s.markers                                                     # task.markers
+s.marker_table("trial")                                       # one row per marker, with its data
+s.align(["face.headpose", "face.blendshapes"], rate_hz=30)    # several streams at the same times
+s.epochs("trial", (-500, 3000), "face.headpose")              # the data around every marker
 ```
 
-Planned for M4: a jsPsych 8 extension and Python `align`/`epochs`. See [PLAN.md §3](PLAN.md#3-public-api-sketch).
+See the [Python README](python/mmstudykit/README.md).
 
 ## What gets recorded, and what never is
 
@@ -120,7 +141,7 @@ Planned for M4: a jsPsych 8 extension and Python `align`/`epochs`. See [PLAN.md 
 | M1: Core, pointer/keyboard/page sensors, export             | ✅ done                                 |
 | M2: Face sensor, fake-camera e2e, privacy test              | in progress (waiting for the test clip) |
 | M3: Consent UI, React, demo study, upload sink              | ✅ done                                 |
-| M4: jsPsych extension, Python align/epochs, researcher view |                                         |
+| M4: jsPsych extension, Python align/epochs, researcher view | ✅ done                                 |
 | M5: Docs site, benchmarks, release v0.1.0                   |                                         |
 
 ## Repository layout
@@ -130,16 +151,16 @@ packages/core       @mmstudykit/core: session, clock, consent, streams, recorder
 packages/sensors    @mmstudykit/sensors: pointer, keyboard, page (subpath exports)
 packages/face       @mmstudykit/face: face sensor, self-hosted MediaPipe engine, copy-assets CLI, privacy e2e
 packages/react      @mmstudykit/react: consent, camera check, pause, saving and leaving
-apps/demo           a complete example study (Next.js, static export)
+packages/jspsych    @mmstudykit/jspsych: jsPsych 8 extension and consent trial, also as one script file
+apps/demo           a complete example study and the researcher view (Next.js, static export)
 apps/receiver       a small server that receives sessions
 examples/vanilla    a complete study page without a framework, plus its end-to-end test
+examples/jspsych    a jsPsych reaction time task in one HTML file, plus its end-to-end test
 spec/               bundle format and upload protocol, with shared test fixtures
-python/mmstudykit   Python loader (load_session)
-docs/               React guide, face sensor guide, worker spike results
+python/mmstudykit   Python package: load_session, align, epochs
+docs/               React, jsPsych and face sensor guides, worker spike results
 PLAN.md             architecture, API, milestones, risks, open questions
 ```
-
-The `jspsych` package arrives with M4.
 
 ## Development
 

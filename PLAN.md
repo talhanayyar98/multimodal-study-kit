@@ -1,6 +1,6 @@
 # PLAN — multimodal-study-kit (working name)
 
-> Status: **M3 done**, 2026-12-04. From M2, the head-pose sign check and the face-detection e2e still wait for the recorded clip (Q5). See [§11](#11-milestones-refined). Every open question in [§12](#12-open-questions) is decided.
+> Status: **M4 done**, 2026-12-04. From M2, the head-pose sign check and the face-detection e2e still wait for the recorded clip (Q5). See [§11](#11-milestones-refined). Every open question in [§12](#12-open-questions) is decided.
 > This plan covers architecture, the public API (what a researcher's code looks like), the refined milestones, risks, and the questions that need answers before M1.
 > Everything marked _verified_ was checked against current packages or docs on 2026-11-15 (see [§13 Verification log](#13-verification-log)). Everything else is a design proposal.
 
@@ -72,7 +72,7 @@ Most of the brief stands. These are the changes I'm proposing, roughly in order 
 
 ¹ Confirmed 2026-11-15: the npm scope `@mmstudykit` and the PyPI name `mmstudykit` are both unclaimed. → [Q1](#12-open-questions)
 
-Dependency direction: `sensors`, `face`, `react` and `jspsych` → `core`. Nothing depends on `face` except the apps. `core` has no DOM-framework dependency.
+Dependency direction: `sensors`, `face`, `react` and `jspsych` → `core`, and `jspsych` → `react` for the participant screens. Nothing depends on `face` except the apps and the script-tag build of `jspsych`. `core` has no DOM-framework dependency.
 
 ### 2.2 Runtime picture
 
@@ -227,19 +227,23 @@ function ReadingTask() {
 ### 3.3 jsPsych 8
 
 ```js
-const session = await mmsk.createSession({ studyId, participantId, sensors: [...], sinks: [...] });
-const jsPsych = initJsPsych({
-  extensions: [{ type: jsPsychMmsk, params: { session } }],
-  on_finish: () => session.end(),
-});
-const trial = {
-  type: jsPsychHtmlKeyboardResponse,
-  stimulus: '<p>…</p>',
-  extensions: [{ type: jsPsychMmsk }], // marks trial_start / stimulus_onset / trial_end
+const jsPsych = initJsPsych({ extensions: [{ type: mmsk.StudyExtension }] });
+const consent = {
+  type: mmsk.ConsentTrial,
+  title: 'Arrows',
+  text_version: 'ethics-v3',
+  information: '<p>…</p>',
+  config: (participantId) => ({ studyId: 'arrows-2026', participantId, sensors, sinks }),
 };
-// Adds mmsk_session_id, mmsk_t_start, mmsk_t_onset, mmsk_t_end to each trial's jsPsych data,
-// so jsPsych data joins to the streams on the session clock.
+jsPsych.run({
+  extensions: [{ type: mmsk.StudyExtension }], // every trial becomes a `trial` marker
+  timeline: [consent, ...trials],
+});
+// The marker is at the trial's onset and holds its jsPsych data. Each trial's jsPsych data also has
+// mmsk_session_id, mmsk_t_start, mmsk_t_onset, mmsk_t_end and mmsk_paused.
 ```
+
+See [docs/jspsych.md](docs/jspsych.md).
 
 _Verified_ against `jspsych@8.4.0` types: an extension is a class with `static info: JsPsychExtensionInfo` (`name`, `version`, `data`, `citations`) and the methods `initialize(params)`, `on_start(params)`, `on_load(params)` and `on_finish(params)`. Whatever `on_finish` returns is merged into the trial's data.
 
@@ -253,6 +257,7 @@ s.streams["face.headpose"]                     # DataFrame, column t = session m
 s.markers                                      # DataFrame from task.markers.jsonl
 s.align(["face.blendshapes", "pointer.move"], rate_hz=30, method="nearest", max_gap_ms=100)
 s.epochs(marker="stimulus_onset", window=(-500, 3000), streams=["face.headpose"])
+s.marker_table("stimulus_onset")               # one row per marker, with its data as columns
 ```
 
 ### 3.5 Consent disclosure (generated, not hand-written)
@@ -529,11 +534,11 @@ All versions were checked on npm and PyPI on 2026-11-15. Each runtime dependency
 | eslint-plugin-react-hooks (dev, M3)        | 7.1                      | React's own lint rules                                                                                                                                 |
 | Atkinson Hyperlegible Next (demo, M3)      | 5.3                      | Self-hosted font made for readability (OFL-1.1). Only the demo uses it                                                                                 |
 | Express (receiver, M3)                     | 5.3                      | Familiar, readable reference server                                                                                                                    |
-| uPlot (demo researcher view, M4)           | tbd                      | Fast canvas time-series plots for ~10⁵–10⁶ points; MIT, ~50 kB. Final pick in M4                                                                       |
+| jspsych, html-keyboard-response (dev, M4)  | 8.4 / 2.2                | Tests and the example run against the real jsPsych (MIT). `@mmstudykit/jspsych` itself only uses its types                                             |
 | Changesets (M5)                            | 3.0                      | Versioning/changelogs (brief)                                                                                                                          |
 | Python: numpy, pandas / hatchling / pytest | ≥1.26, ≥2.2 / 1.33 / 9.x | Loader; `requires-python >= 3.11` (3.10 reached end-of-life in Oct 2026)                                                                               |
 | Python dev: mypy, pandas-stubs             | 2.4 / 3.1                | `mypy --strict` over the loader and tests (§9)                                                                                                         |
-| Library build                              | `tsc`                    | Enough for ESM + `.d.ts` now. Re-evaluate in M2 (worker bundling) and M4 (IIFE): `tsdown`/`tsup` or esbuild                                            |
+| Library build                              | `tsc`                    | ESM + `.d.ts`. esbuild makes the files that can't be ESM: the face engine (M2) and the script-tag build of `jspsych` (M4)                              |
 
 No GPL or AGPL dependencies (WebGazer is GPL and is not used). M5 adds a CI licence check.
 
@@ -664,6 +669,28 @@ Known limitations:
 - `@mmstudykit/jspsych`: extension, consent trial, IIFE build, and an example plain-HTML experiment.
 - Python `align` (nearest/linear/previous, `max_gap_ms`) and `epochs` (long format with marker data), typed and tested.
 - Demo **researcher view**: drop a bundle (zip or folder), parsed locally in the browser, streams on a shared timeline with markers and quality bands.
+
+**Status: done (2026-12-04).**
+
+- **jsPsych.** `examples/jspsych` is a reaction time task in one HTML file. Its end-to-end test takes part in it, and Python reads the download: one row per trial, with condition and reaction time.
+- **Python.** Values are never carried across a pause or a page reload. `marker_table` was added, because one row per trial is what most analyses start from.
+- **Researcher view.** `/view/` in the demo. Tested in Chromium, Firefox and WebKit with accessibility checks and a check that nothing is uploaded. A generated 30-minute recording at 30 frames per second opened in about 0.2 s on the development Mac.
+
+Tests: core 153, sensors 60, face 65, React 41, jsPsych 30, demo 25, receiver 6, examples 1 each, Python 36. `pnpm roundtrip` also loads the jsPsych session.
+
+Changes from the plan, found while building:
+
+- **One marker per trial**, not three. It's at the moment the trial appeared and holds all its jsPsych data, so `epochs("trial", …)` works without joining tables.
+- **jsPsych uses the React screens.** A second set of consent, camera and pause screens would need its own tests and would drift. The script-tag build is 113 KB gzipped, React included.
+- **No uPlot.** Reducing a long stream to what fits on the screen takes a few lines, and SVG works with the strict CSP.
+- **The researcher view also opens a whole data folder**, because the receiver writes one folder per participant.
+- **Frame markers could still be ahead of the clock** in Firefox, which rounds `performance.now()` but not frame times. Fixed in `core`.
+- **Opening "Leave study?" pauses the study.** Timed jsPsych trials ran on behind the question.
+
+Known limitations:
+
+- After a reload, the recording continues, but jsPsych starts its timeline again.
+- The researcher view can't show a full face mesh (about 500 MB as text). Use Python for that.
 
 ### M5 — Release readiness
 
