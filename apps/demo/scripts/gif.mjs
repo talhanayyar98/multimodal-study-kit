@@ -15,7 +15,13 @@ const clip = join(root, '../../packages/face/e2e/fixtures/face.mjpeg');
 /** Without a face to film, the participant doesn't allow the camera. */
 const camera = existsSync(clip);
 
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+const types = {
+  '.html': 'text/html',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  // With another type, Next.js loads the whole next page, and the recording in memory is gone.
+  '.txt': 'text/plain',
+};
 const server = createServer((req, res) => {
   const path = join(out, new URL(req.url, 'http://x').pathname);
   const file = extname(path) ? path : join(path, 'index.html');

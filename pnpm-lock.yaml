@@ -429,6 +429,9 @@ importers:
 
   docs:
     devDependencies:
+      '@fontsource-variable/atkinson-hyperlegible-next':
+        specifier: 'catalog:'
+        version: 5.3.0
       '@mmstudykit/core':
         specifier: workspace:*
         version: link:../packages/core

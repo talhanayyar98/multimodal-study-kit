@@ -3,7 +3,7 @@
  * relative, so they work in both places: this file turns them into links to the site's pages, and
  * links to anything else into links to GitHub.
  */
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,6 +17,10 @@ const vue = dirname(
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const repository = 'https://github.com/talhanayyar98/multimodal-study-kit';
 const base = process.env.DOCS_BASE ?? '/multimodal-study-kit/';
+
+const icon = `data:image/svg+xml,${encodeURIComponent(
+  readFileSync(join(root, 'apps/demo/app/icon.svg'), 'utf8'),
+)}`;
 
 /** File in the repository → page on the site. */
 const PAGES: Record<string, string> = {
@@ -57,6 +61,7 @@ export default defineConfig({
   description:
     'Record behavior in browser-based research studies: webcam face features, pointer, keystroke timing and task events on one clock, without storing video.',
   base,
+  head: [['link', { rel: 'icon', href: icon }]],
   srcDir: '..',
   outDir: 'dist',
   cleanUrls: true,
@@ -94,6 +99,7 @@ export default defineConfig({
     },
   },
   themeConfig: {
+    logo: icon,
     search: { provider: 'local' },
     outline: [2, 3],
     socialLinks: [{ icon: 'github', link: repository }],

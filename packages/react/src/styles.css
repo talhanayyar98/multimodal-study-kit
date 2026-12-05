@@ -2,18 +2,21 @@
  * Everything is in a cascade layer, so any rule in your own CSS wins without !important.
  * Colours are the same for every participant: following the device's dark mode would show
  * participants different screens, which matters in a study.
+ * Nothing is animated while the study runs: it would change the behaviour being measured.
  */
 @layer mmsk {
   .mmsk {
-    --mmsk-ink: #17251e;
-    --mmsk-muted: #4d5f55;
+    --mmsk-ink: #15142b;
+    --mmsk-muted: #57586f;
     --mmsk-surface: #ffffff;
-    --mmsk-line: #b9c9be;
-    --mmsk-accent: #0a5c43;
+    --mmsk-line: #dcdce8;
+    /* Around things to fill in. At least 3:1 against the surface. */
+    --mmsk-edge: #7b7c94;
+    --mmsk-accent: #2b36d9;
     --mmsk-on-accent: #ffffff;
-    --mmsk-tint: #eaf2ec;
-    --mmsk-danger: #a12c17;
-    --mmsk-radius: 0.5rem;
+    --mmsk-tint: color-mix(in srgb, var(--mmsk-accent) 7%, var(--mmsk-surface));
+    --mmsk-danger: #b3261e;
+    --mmsk-radius: 0.875rem;
 
     box-sizing: border-box;
     color: var(--mmsk-ink);
@@ -32,24 +35,73 @@
     outline-offset: 3px;
   }
 
+  .mmsk-icon {
+    display: block;
+    fill: none;
+    flex: none;
+    height: 1.25em;
+    stroke: currentcolor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.75;
+    width: 1.25em;
+  }
+
   /* --- A step of the study --- */
 
   .mmsk-screen {
     margin: 0 auto;
-    max-width: 40rem;
+    max-width: 42rem;
     padding: clamp(1.5rem, 6vh, 4rem) 1.25rem 4rem;
   }
 
   .mmsk-screen h1 {
-    font-size: clamp(1.75rem, 5vw, 2.25rem);
-    letter-spacing: -0.015em;
-    line-height: 1.15;
+    font-size: clamp(2rem, 6vw, 2.75rem);
+    letter-spacing: -0.025em;
+    line-height: 1.1;
     margin: 0 0 1rem;
     text-wrap: balance;
   }
 
   .mmsk-screen h1:focus {
     outline: none;
+  }
+
+  /* One short message, or the camera picture: in the middle. */
+  .mmsk-screen:has(> .mmsk-symbol, > .mmsk-spinner, > .mmsk-camera) {
+    text-align: center;
+  }
+
+  .mmsk-screen:has(> .mmsk-symbol, > .mmsk-spinner) {
+    max-width: 36rem;
+    padding-top: clamp(2.5rem, 16vh, 9rem);
+  }
+
+  .mmsk-screen:has(> .mmsk-symbol, > .mmsk-spinner, > .mmsk-camera) > .mmsk-actions {
+    justify-content: center;
+  }
+
+  .mmsk-screen > ol {
+    margin-inline: auto;
+    text-align: start;
+    width: fit-content;
+  }
+
+  .mmsk-symbol {
+    background: var(--mmsk-accent);
+    border-radius: 50%;
+    color: var(--mmsk-on-accent);
+    display: grid;
+    font-size: 2rem;
+    height: 5rem;
+    margin: 0 auto 1.75rem;
+    place-items: center;
+    width: 5rem;
+  }
+
+  .mmsk-symbol[data-icon='problem'] {
+    background: var(--mmsk-tint);
+    color: var(--mmsk-accent);
   }
 
   .mmsk p {
@@ -69,6 +121,11 @@
 
   .mmsk li {
     margin: 0.35rem 0;
+  }
+
+  .mmsk li::marker {
+    color: var(--mmsk-accent);
+    font-weight: 700;
   }
 
   .mmsk-note,
@@ -94,22 +151,27 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.75rem;
-    margin-top: 1.75rem;
+    margin-top: 2rem;
   }
 
   .mmsk-button {
+    align-items: center;
     background: var(--mmsk-surface);
-    border: 2px solid var(--mmsk-line);
+    border: 1.5px solid var(--mmsk-edge);
     border-radius: var(--mmsk-radius);
     color: var(--mmsk-ink);
     cursor: pointer;
+    display: inline-flex;
     font: inherit;
-    font-weight: 600;
-    min-height: 3rem;
-    padding: 0.5rem 1.25rem;
+    font-weight: 650;
+    gap: 0.5rem;
+    justify-content: center;
+    min-height: 3.25rem;
+    padding: 0.5rem 1.5rem;
   }
 
   .mmsk-button:hover {
+    background: var(--mmsk-tint);
     border-color: var(--mmsk-accent);
   }
 
@@ -120,12 +182,21 @@
   }
 
   .mmsk-button-primary:hover {
-    background: color-mix(in srgb, var(--mmsk-accent), black 18%);
+    background: color-mix(in srgb, var(--mmsk-accent), black 22%);
   }
 
   .mmsk-button-danger {
     border-color: var(--mmsk-danger);
     color: var(--mmsk-danger);
+  }
+
+  .mmsk-button-danger:hover {
+    background: color-mix(in srgb, var(--mmsk-danger) 7%, var(--mmsk-surface));
+    border-color: var(--mmsk-danger);
+  }
+
+  .mmsk-button:active {
+    translate: 0 1px;
   }
 
   .mmsk-button:disabled {
@@ -150,16 +221,18 @@
   .mmsk-field {
     display: grid;
     font-weight: 600;
-    gap: 0.4rem;
+    gap: 0.5rem;
   }
 
   .mmsk-field input {
-    border: 2px solid var(--mmsk-muted);
+    background: var(--mmsk-surface);
+    border: 1.5px solid var(--mmsk-edge);
     border-radius: var(--mmsk-radius);
     font: inherit;
-    max-width: 20rem;
-    min-height: 3rem;
-    padding: 0.5rem 0.75rem;
+    font-size: 1.25rem;
+    max-width: 24rem;
+    min-height: 3.5rem;
+    padding: 0.5rem 1rem;
   }
 
   .mmsk-field + .mmsk-error {
@@ -168,53 +241,85 @@
 
   /* --- Consent --- */
 
+  .mmsk-prose {
+    font-size: 1.1875rem;
+  }
+
   .mmsk-group {
     border: 0;
-    margin: 2.5rem 0 0;
+    margin: 2.75rem 0 0;
     min-width: 0;
     padding: 0;
   }
 
   .mmsk-group legend {
-    font-size: 1.375rem;
+    font-size: 1.5rem;
     font-weight: 700;
+    letter-spacing: -0.015em;
     margin-bottom: 0.25rem;
     padding: 0;
-  }
-
-  .mmsk-choice {
-    border-top: 1px solid var(--mmsk-line);
-    padding: 0.5rem 0;
-  }
-
-  .mmsk-choice-text {
-    padding-inline-start: 2.25rem;
-  }
-
-  .mmsk-choice-text > p {
-    margin-bottom: 0.25rem;
   }
 
   .mmsk-check {
     align-items: start;
     cursor: pointer;
     display: grid;
-    font-weight: 600;
+    font-weight: 650;
     gap: 0.75rem;
-    grid-template-columns: 1.5rem 1fr;
-    padding: 0.65rem 0;
+    grid-template-columns: 1.625rem minmax(0, 1fr);
+    padding: 0.6rem 0;
   }
 
   .mmsk-check input {
     accent-color: var(--mmsk-accent);
-    height: 1.5rem;
-    margin: 0.1rem 0 0;
-    width: 1.5rem;
+    height: 1.625rem;
+    margin: 0;
+    width: 1.625rem;
+  }
+
+  /* Our own boxes, unless the participant chose their own colours. */
+  @media (forced-colors: none) {
+    .mmsk-check input {
+      appearance: none;
+      background: var(--mmsk-surface);
+      border: 2px solid var(--mmsk-edge);
+      border-radius: min(0.45rem, var(--mmsk-radius));
+      cursor: inherit;
+      display: grid;
+      place-items: center;
+    }
+
+    .mmsk-check:hover input:enabled {
+      border-color: var(--mmsk-accent);
+    }
+
+    .mmsk-check input:checked {
+      background: var(--mmsk-accent);
+      border-color: var(--mmsk-accent);
+    }
+
+    .mmsk-check input:checked::before {
+      border: solid var(--mmsk-on-accent);
+      border-width: 0 3px 3px 0;
+      content: '';
+      height: 0.85rem;
+      rotate: 45deg;
+      translate: 0 -0.1rem;
+      width: 0.45rem;
+    }
+
+    .mmsk-check input[aria-invalid='true'] {
+      border-color: var(--mmsk-danger);
+    }
   }
 
   .mmsk-check:has(input:disabled) {
     color: var(--mmsk-muted);
     cursor: default;
+  }
+
+  .mmsk-check input:disabled {
+    opacity: 0.5;
   }
 
   .mmsk-check small {
@@ -225,13 +330,71 @@
   }
 
   .mmsk-check + .mmsk-error {
-    padding-inline-start: 2.25rem;
+    padding-inline-start: 2.375rem;
+  }
+
+  /* In a list of sensors, the boxes are in a column on the right. */
+  .mmsk-all .mmsk-check,
+  .mmsk-choice .mmsk-check {
+    grid-template-columns: minmax(0, 1fr) 1.625rem;
+  }
+
+  .mmsk-all input,
+  .mmsk-choice input {
+    order: 1;
+  }
+
+  .mmsk-choice .mmsk-error {
+    padding-inline-start: 0;
+  }
+
+  .mmsk-all,
+  .mmsk-choice {
+    padding-inline: 1.25rem;
+  }
+
+  .mmsk-choice {
+    background: var(--mmsk-surface);
+    border: 1.5px solid var(--mmsk-line);
+    border-radius: var(--mmsk-radius);
+    column-gap: 1rem;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    margin-top: 0.75rem;
+    padding-block: 0.75rem;
+  }
+
+  .mmsk-choice:has(input:checked) {
+    border-color: var(--mmsk-accent);
+  }
+
+  .mmsk-choice > * {
+    grid-column: 2;
+  }
+
+  .mmsk-sensor {
+    background: var(--mmsk-tint);
+    border-radius: min(0.75rem, var(--mmsk-radius));
+    color: var(--mmsk-accent);
+    display: grid;
+    font-size: 1.25rem;
+    height: 2.75rem;
+    place-items: center;
+    width: 2.75rem;
+  }
+
+  .mmsk-choice > .mmsk-sensor {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+
+  .mmsk-choice-text > p {
+    margin-bottom: 0;
   }
 
   .mmsk-option-text {
     color: var(--mmsk-muted);
     font-size: 1rem;
-    padding-inline-start: 2.25rem;
   }
 
   .mmsk details {
@@ -249,29 +412,50 @@
     margin: 0.25rem 0 0;
   }
 
+  @media (max-width: 30rem) {
+    .mmsk-all,
+    .mmsk-choice {
+      padding-inline: 1rem;
+    }
+
+    .mmsk-choice {
+      column-gap: 0.75rem;
+    }
+
+    .mmsk-sensor {
+      height: 2.5rem;
+      width: 2.5rem;
+    }
+  }
+
   /* --- Camera --- */
 
   .mmsk-camera {
     aspect-ratio: 4 / 3;
-    background: #101a15;
-    border-radius: var(--mmsk-radius);
-    box-shadow: 0 0 0 4px var(--mmsk-line);
-    margin: 1.25rem 4px;
-    max-width: 30rem;
+    background: #15142b;
+    border-radius: calc(var(--mmsk-radius) * 1.75);
+    box-shadow:
+      0 0 0 4px var(--mmsk-surface),
+      0 0 0 8px var(--mmsk-line);
+    margin: 1.75rem auto 0;
+    /* The whole picture, and what to do about it, without scrolling. */
+    max-width: min(32rem, 62vh, calc(100% - 16px));
     overflow: hidden;
     position: relative;
   }
 
   .mmsk-camera[data-good='true'] {
-    box-shadow: 0 0 0 4px var(--mmsk-accent);
+    box-shadow:
+      0 0 0 4px var(--mmsk-surface),
+      0 0 0 8px var(--mmsk-accent);
   }
 
   /* Where the face should be. */
   .mmsk-camera::after {
-    border: 3px dashed rgb(255 255 255 / 0.75);
+    border: 3px dashed rgb(255 255 255 / 0.8);
     border-radius: 50%;
     content: '';
-    inset: 12% 31%;
+    inset: 10% 30% 14%;
     position: absolute;
   }
 
@@ -287,10 +471,26 @@
     width: 100%;
   }
 
+  /* On the edge of the picture, so people read it while they look at themselves. */
   .mmsk-advice {
-    font-size: 1.25rem;
-    font-weight: 600;
-    margin-bottom: 0.25rem !important;
+    background: var(--mmsk-ink);
+    border-radius: calc(var(--mmsk-radius) * 1.75);
+    color: var(--mmsk-surface);
+    font-weight: 650;
+    margin: -1rem auto 1.25rem !important;
+    max-width: 26rem;
+    padding: 0.6rem 1.5rem;
+    position: relative;
+    width: fit-content;
+  }
+
+  .mmsk-camera[data-good='true'] + .mmsk-advice {
+    background: var(--mmsk-accent);
+    color: var(--mmsk-on-accent);
+  }
+
+  .mmsk-advice ~ .mmsk-actions {
+    margin-top: 1.25rem;
   }
 
   /* --- While the study runs --- */
@@ -302,7 +502,7 @@
     display: flex;
     flex-wrap: wrap;
     font-size: 1rem;
-    gap: 0.5rem 1.5rem;
+    gap: 0.5rem 1.25rem;
     padding: 0.5rem 1.25rem;
     /* Pausing and leaving must always be within reach. */
     position: sticky;
@@ -319,18 +519,6 @@
     margin-inline-end: auto;
   }
 
-  @media (max-width: 30rem) {
-    .mmsk-bar {
-      gap: 0.5rem;
-      justify-content: space-between;
-      padding-inline: 0.75rem;
-    }
-
-    .mmsk-bar strong {
-      display: none;
-    }
-  }
-
   .mmsk-bar .mmsk,
   .mmsk-bar .mmsk-button {
     font-size: 1rem;
@@ -338,8 +526,31 @@
 
   .mmsk-bar > .mmsk-controls > .mmsk-button,
   .mmsk-status > .mmsk-button {
+    border-color: transparent;
     min-height: 2.75rem;
-    padding: 0.25rem 1rem;
+    padding: 0.25rem 0.9rem;
+  }
+
+  .mmsk-bar > .mmsk-controls > .mmsk-button {
+    background: var(--mmsk-tint);
+  }
+
+  .mmsk-bar > .mmsk-controls > .mmsk-button:hover,
+  .mmsk-status > .mmsk-button {
+    border-color: var(--mmsk-accent);
+  }
+
+  @media (max-width: 30rem) {
+    .mmsk-bar {
+      gap: 0.5rem;
+      justify-content: space-between;
+      padding-inline: 0.75rem;
+    }
+
+    .mmsk-bar strong,
+    .mmsk-bar .mmsk-icon {
+      display: none;
+    }
   }
 
   .mmsk-status,
@@ -370,20 +581,22 @@
   .mmsk-dialog {
     background: var(--mmsk-surface);
     border: 0;
-    border-radius: calc(var(--mmsk-radius) * 2);
+    border-radius: calc(var(--mmsk-radius) * 1.75);
     font-size: 1.125rem !important;
-    max-width: min(32rem, calc(100vw - 2rem));
-    padding: 1.75rem;
+    max-width: min(34rem, calc(100vw - 2rem));
+    padding: clamp(1.5rem, 5vw, 2.5rem);
   }
 
   /* Opaque on purpose: while paused, nobody should be able to read on unrecorded. */
   .mmsk-dialog::backdrop {
-    background: #dce6df;
+    /* Older browsers don't pass variables on to the backdrop. */
+    background: color-mix(in srgb, var(--mmsk-accent, #2b36d9), black 12%);
   }
 
   .mmsk-dialog h2 {
-    font-size: 1.5rem;
-    line-height: 1.2;
+    font-size: 1.75rem;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
     margin: 0 0 0.75rem;
   }
 
@@ -391,13 +604,13 @@
 
   .mmsk-spinner {
     animation: mmsk-spin 0.9s linear infinite;
-    border: 4px solid var(--mmsk-line);
+    border: 5px solid var(--mmsk-tint);
     border-radius: 50%;
     border-top-color: var(--mmsk-accent);
     display: block;
-    height: 2.5rem;
-    margin-bottom: 1.25rem;
-    width: 2.5rem;
+    height: 3.5rem;
+    margin: 0 auto 1.75rem;
+    width: 3.5rem;
   }
 
   /* Most pages are ready before anyone could read "Loading". */
@@ -414,6 +627,19 @@
   @keyframes mmsk-appear {
     from {
       opacity: 0;
+    }
+  }
+
+  /* Only between the parts of a study: never while recording a task. */
+  @media (prefers-reduced-motion: no-preference) {
+    .mmsk-symbol {
+      animation: mmsk-arrive 0.45s cubic-bezier(0.2, 1.4, 0.4, 1);
+    }
+
+    @keyframes mmsk-arrive {
+      from {
+        scale: 0.6;
+      }
     }
   }
 

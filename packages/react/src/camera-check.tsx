@@ -92,7 +92,7 @@ function Check(props: CameraCheckProps & { sensorId: string; onDone: () => void 
         )
       }
     >
-      <div className="mmsk-camera" data-good={advice === 'good'}>
+      <div className="mmsk-camera" data-good={passed || advice === 'good'}>
         <CameraPreview sensorId={props.sensorId} />
       </div>
       <p className="mmsk-advice" role="status">

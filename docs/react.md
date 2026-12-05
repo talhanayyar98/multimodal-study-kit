@@ -122,6 +122,7 @@ The stylesheet is in a cascade layer, so your own rules win without `!important`
 - `<ConsentGate>`: consent, starting, saving and leaving
 - `<CameraCheck>` and `<CameraPreview>`
 - `<StudyBar>`, or its parts `<SensorStatus>` and `<PauseControls>`
+- `<Screen>`, `<Button>` and `<SensorIcon>`, to make your own pages look the same
 - `useSensorQuality(sensorId)`: live quality, about once per second
 - `useCameraPreview()`: the live camera picture as a `MediaStream`. When you remove a video that showed it, set its `srcObject` to `null`, or the face sensor can miss pictures for a while
 

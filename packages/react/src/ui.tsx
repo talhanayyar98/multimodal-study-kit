@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 
 import { useStudyContext } from './context.js';
+import { Icon } from './icons.js';
 
 export interface ScreenProps {
   title: string;
@@ -11,12 +12,14 @@ export interface ScreenProps {
   /** Buttons. The most likely choice comes first. */
   actions?: ReactNode;
   busy?: boolean;
+  /** A symbol above the title, for screens with one short message. */
+  icon?: 'done' | 'problem' | 'back' | 'window' | 'face';
   /** Offer help: whom to contact, and the session's code. */
   help?: boolean;
 }
 
 /** One full step of the study. Moves keyboard and screen reader focus to its title. */
-export function Screen({ title, children, actions, busy, help }: ScreenProps): ReactNode {
+export function Screen({ title, children, actions, busy, icon, help }: ScreenProps): ReactNode {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus();
@@ -24,6 +27,11 @@ export function Screen({ title, children, actions, busy, help }: ScreenProps): R
   return (
     <section className="mmsk mmsk-screen" aria-busy={busy ?? false}>
       {busy && <span className="mmsk-spinner" />}
+      {icon && (
+        <span className="mmsk-symbol" data-icon={icon}>
+          <Icon name={icon} />
+        </span>
+      )}
       <h1 ref={heading} tabIndex={-1}>
         {title}
       </h1>

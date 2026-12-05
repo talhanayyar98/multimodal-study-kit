@@ -9,6 +9,8 @@ import { loadLane, numberColumns, open } from '../lib/open';
 import type { Opened } from '../lib/open';
 import { droppedFiles, findRecordings, tooLarge } from '../lib/recording';
 import type { Files, Recording } from '../lib/recording';
+import { Brand } from './brand';
+import { Code } from './code';
 import { Timeline, useView } from './timeline';
 
 const when = (recording: Recording) =>
@@ -71,7 +73,7 @@ export function Viewer(): ReactNode {
   return (
     <>
       <header>
-        <Link href="/">multimodal-study-kit</Link>
+        <Brand />
         {opened && recordings.length > 1 && (
           <label>
             Recording{' '}
@@ -99,7 +101,7 @@ export function Viewer(): ReactNode {
           <button type="button" className="call" onClick={() => zip.current?.click()}>
             Choose a zip file
           </button>{' '}
-          <button type="button" className="call" onClick={() => folder.current?.click()}>
+          <button type="button" className="call plain" onClick={() => folder.current?.click()}>
             Choose a folder
           </button>
         </p>
@@ -144,111 +146,126 @@ function Details({ recording, gaps, findings, markers, lanes: usual }: Opened): 
       <h1 ref={top} tabIndex={-1}>
         {session.participantId}
       </h1>
-      <p>
-        {study.id}, {when(recording)}. {duration(recording.durationMs)} on{' '}
-        {environment.browser.name}, {environment.os.name}.
-      </p>
+      <dl className="facts">
+        {[
+          ['Study', study.id],
+          ['Recorded', when(recording)],
+          ['Length', duration(recording.durationMs)],
+          ['Browser', `${environment.browser.name}, ${environment.os.name}`],
+        ].map(([name, value]) => (
+          <div key={name}>
+            <dt>{name}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
       {session.status === 'withdrawn' ? (
         <p>The participant left the study, so their data was deleted.</p>
       ) : (
         <>
-          <h2>What to check</h2>
-          {findings.length ? (
-            <ul className="findings">
-              {findings.map(({ text, at }) => (
-                <li key={text}>
-                  {text}{' '}
-                  {at && (
-                    <button
-                      type="button"
-                      aria-label={`Show ${clock(at.start)}: ${text}`}
-                      onClick={() => {
-                        const around = Math.max(5000, at.end - at.start);
-                        goTo(at.start, at.start - around, at.end + around);
-                      }}
-                    >
-                      {clock(at.start)}
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p>Nothing: there are no pauses, gaps or errors.</p>
-          )}
-          <h2>Timeline</h2>
-          <div ref={timeline}>
-            <Timeline
-              view={view}
-              lanes={lanes}
-              gaps={gaps}
-              markers={markers}
-              remove={(lane) => {
-                setLanes(lanes.filter((l) => l !== lane));
-              }}
-            />
-          </div>
-          <p className="quiet">
-            With a mouse, drag across the timeline to zoom in. Scroll sideways to move.
-          </p>
-          {gaps.length > 0 && (
-            <p className="quiet">
-              <i className="band" />
-              Interrupted or missing
-            </p>
-          )}
-          <form
-            className="toolbar"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const [stream = '', column = ''] = measure.split(':');
-              if (stream && !lanes.some((l) => l.id === measure))
-                void loadLane(recording, stream, column).then((lane) => {
-                  setLanes((all) => [...all, lane]);
-                });
-            }}
-          >
-            <label>
-              More measures{' '}
-              <select
-                value={measure}
-                onChange={(event) => {
-                  setMeasure(event.target.value);
+          <section className="panel">
+            <h2>What to check</h2>
+            {findings.length ? (
+              <ul className="findings">
+                {findings.map(({ text, at }) => (
+                  <li key={text}>
+                    {text}{' '}
+                    {at && (
+                      <button
+                        type="button"
+                        aria-label={`Show ${clock(at.start)}: ${text}`}
+                        onClick={() => {
+                          const around = Math.max(5000, at.end - at.start);
+                          goTo(at.start, at.start - around, at.end + around);
+                        }}
+                      >
+                        {clock(at.start)}
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p>Nothing: there are no pauses, gaps or errors.</p>
+            )}
+          </section>
+          <section className="panel">
+            <h2>Timeline</h2>
+            <div ref={timeline}>
+              <Timeline
+                view={view}
+                lanes={lanes}
+                gaps={gaps}
+                markers={markers}
+                remove={(lane) => {
+                  setLanes(lanes.filter((l) => l !== lane));
                 }}
-              >
-                <option value="">Choose one</option>
-                {streams.map(({ name, stats }) => {
-                  const columns = stats.count ? numberColumns(recording, name) : [];
-                  return (
-                    columns.length > 0 && (
-                      <optgroup key={name} label={name}>
-                        {columns.map((column) => (
-                          <option key={column} value={`${name}:${column}`}>
-                            {column}
-                          </option>
-                        ))}
-                      </optgroup>
-                    )
-                  );
-                })}
-              </select>
-            </label>
-            <button type="submit">Add to timeline</button>
-          </form>
-          <h2>Data</h2>
-          <Suspense>
-            <Data
-              recording={recording}
-              start={view.start}
-              goTo={(t) => {
-                goTo(t, t - 2000, t + 8000);
+              />
+            </div>
+            <p className="quiet">
+              {gaps.length > 0 && (
+                <>
+                  <i className="gap" />
+                  Interrupted or missing.{' '}
+                </>
+              )}
+              With a mouse, drag across the timeline to zoom in. Scroll sideways to move.
+            </p>
+            <form
+              className="toolbar"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const [stream = '', column = ''] = measure.split(':');
+                if (stream && !lanes.some((l) => l.id === measure))
+                  void loadLane(recording, stream, column).then((lane) => {
+                    setLanes((all) => [...all, lane]);
+                  });
               }}
-            />
-          </Suspense>
-          <h2>Analyse it in Python</h2>
-          <pre tabIndex={0} aria-label="Example code">
-            <code>{python(recording, markers.at(-1)?.name)}</code>
-          </pre>
+            >
+              <label>
+                More measures{' '}
+                <select
+                  value={measure}
+                  onChange={(event) => {
+                    setMeasure(event.target.value);
+                  }}
+                >
+                  <option value="">Choose one</option>
+                  {streams.map(({ name, stats }) => {
+                    const columns = stats.count ? numberColumns(recording, name) : [];
+                    return (
+                      columns.length > 0 && (
+                        <optgroup key={name} label={name}>
+                          {columns.map((column) => (
+                            <option key={column} value={`${name}:${column}`}>
+                              {column}
+                            </option>
+                          ))}
+                        </optgroup>
+                      )
+                    );
+                  })}
+                </select>
+              </label>
+              <button type="submit">Add to timeline</button>
+            </form>
+          </section>
+          <section className="panel">
+            <h2>Data</h2>
+            <Suspense>
+              <Data
+                recording={recording}
+                start={view.start}
+                goTo={(t) => {
+                  goTo(t, t - 2000, t + 8000);
+                }}
+              />
+            </Suspense>
+          </section>
+          <section className="panel">
+            <h2>Analyse it in Python</h2>
+            <Code>{python(recording, markers.at(-1)?.name)}</Code>
+          </section>
         </>
       )}
     </>

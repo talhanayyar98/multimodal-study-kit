@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 
 import { useSensorQuality, useStudyContext } from './context.js';
 import { RetryButton, SensorHelp } from './gate.js';
+import { Icon } from './icons.js';
 import { Button, Dialog } from './ui.js';
 
 /**
@@ -100,8 +101,14 @@ export function PauseControls(): ReactNode {
   };
   return (
     <div className="mmsk mmsk-controls">
-      <Button onClick={study.pause}>{strings.pause}</Button>
-      <Button onClick={askToLeave}>{strings.leave}</Button>
+      <Button onClick={study.pause}>
+        <Icon name="pause" />
+        {strings.pause}
+      </Button>
+      <Button onClick={askToLeave}>
+        <Icon name="leave" />
+        {strings.leave}
+      </Button>
       {study.state === 'paused' && !leaving && (
         <Dialog
           title={strings.pausedTitle}

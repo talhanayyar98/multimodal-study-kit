@@ -14,6 +14,7 @@
     "clean": "rm -rf dist api .vitepress/cache"
   },
   "devDependencies": {
+    "@fontsource-variable/atkinson-hyperlegible-next": "catalog:",
     "@mmstudykit/core": "workspace:*",
     "@mmstudykit/face": "workspace:*",
     "@mmstudykit/jspsych": "workspace:*",

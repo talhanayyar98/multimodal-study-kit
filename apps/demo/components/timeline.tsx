@@ -1,4 +1,5 @@
 'use client';
+import { SensorIcon } from '@mmstudykit/react';
 import { memo, useLayoutEffect, useRef, useState } from 'react';
 import type { PointerEvent, ReactNode } from 'react';
 
@@ -191,6 +192,7 @@ export function Timeline({ view, lanes, gaps, markers, remove }: TimelineProps):
           <div className="window">
             {markers.length > 0 && (
               <div className="lane">
+                <SensorIcon sensorId="task" />
                 <strong>Events in the task</strong>
                 <span>{markers.length.toLocaleString('en')}</span>
                 <div className="plot events" {...pointer}>
@@ -201,7 +203,8 @@ export function Timeline({ view, lanes, gaps, markers, remove }: TimelineProps):
               </div>
             )}
             {lanes.map((lane) => (
-              <div className="lane" key={lane.id}>
+              <div className="lane" key={lane.id} data-sensor={lane.sensor}>
+                <SensorIcon sensorId={lane.sensor} />
                 <strong>{lane.label}</strong>
                 <span>{valueAt(lane, moment, span)}</span>
                 <button
@@ -277,7 +280,7 @@ const Bands = memo(function Bands({
       return (
         <i
           key={i}
-          className="band"
+          className="gap"
           style={{
             left: `${((from - start) / span) * 100}%`,
             width: `${((Math.min(start + span, g.end) - from) / span) * 100}%`,
