@@ -58,6 +58,8 @@ await session.markOnNextFrame('stimulus_onset', { itemId: 3 }); // right after y
 await session.end(); // downloads session_<id>.zip
 ```
 
+With `language: 'fi'` in the options, `session.describe()` gives what the built-in sensors record in Finnish.
+
 If the page reloads during a session, `createSession()` returns the same session with `resumed: true`. Call `start()` again, and it goes on. [`examples/vanilla`](../examples/vanilla) is a complete study page that does this.
 
 Participants can pause with `session.pause()` and leave with `session.withdraw()`, which deletes their data. Give them a button for both.

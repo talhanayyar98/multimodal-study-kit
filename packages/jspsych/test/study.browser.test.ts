@@ -18,7 +18,11 @@ type Data = Record<string, unknown>;
 let participant = 0;
 
 /** A new participant and page element each time, so no test sees another one's session. */
-function start(config: Partial<SessionConfig> = {}, trials: ReturnType<typeof trial>[] = []) {
+function start(
+  config: Partial<SessionConfig> = {},
+  trials: ReturnType<typeof trial>[] = [],
+  options: Data = {},
+) {
   const display = document.createElement('div');
   display.style.height = '100vh';
   document.body.append(display);
@@ -41,6 +45,7 @@ function start(config: Partial<SessionConfig> = {}, trials: ReturnType<typeof tr
       storage: new MemoryStore(),
       ...config,
     }),
+    ...options,
   };
   const run = jsPsych.run({
     extensions: [{ type: StudyExtension }],
@@ -191,6 +196,14 @@ describe('a jsPsych experiment', () => {
     const { display } = start({}, [trial('one')]);
     await button('Don’t take part').click();
     await expect.element(heading('No problem')).toBeVisible();
+    expect(display.textContent).not.toContain('one');
+  });
+
+  it('speaks the participants’ language', async () => {
+    const { display } = start({}, [trial('one')], { language: 'fi' });
+    await expect.element(button('Hyväksy ja jatka')).toBeVisible();
+    await button('En osallistu').click();
+    await expect.element(heading('Selvä')).toBeVisible();
     expect(display.textContent).not.toContain('one');
   });
 

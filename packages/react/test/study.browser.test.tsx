@@ -2,16 +2,16 @@
 import { MemoryStore } from '@mmstudykit/core';
 import type { Sensor, SessionConfig, Sink } from '@mmstudykit/core';
 import axe from 'axe-core';
-import { StrictMode } from 'react';
+import { StrictMode, useEffect } from 'react';
 import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 
 import { recordingSink } from '../../core/test/browser.js';
-import { Study, useStudySession } from '../src/index.js';
-import type { StudyProps } from '../src/index.js';
+import { Study, useProbes, useStudySession } from '../src/index.js';
+import type { Probe, ProbeResult, StudyProps, StudySession } from '../src/index.js';
 import '../src/styles.css';
 
 interface FakeCamera extends Sensor {
@@ -97,6 +97,7 @@ let participant = 0;
 
 /** A new participant each time, so no test resumes another one's session. */
 function show(config: Partial<SessionConfig>, props: Partial<StudyProps> = {}): () => void {
+  const { children, ...rest } = props;
   const id = `P${++participant}`;
   const store = new MemoryStore();
   const render = () => {
@@ -122,9 +123,9 @@ function show(config: Partial<SessionConfig>, props: Partial<StudyProps> = {}): 
             information: <p>You’ll do a task.</p>,
             statements: ['I am 18 or older.'],
           }}
-          {...props}
+          {...rest}
         >
-          <Task />
+          {children ?? <Task />}
         </Study>
       </StrictMode>,
     );
@@ -396,5 +397,263 @@ describe('<Study>', () => {
     await button('Continue').click();
     await expect.element(heading('Test study')).toBeVisible();
     expect(config).toHaveBeenCalledExactlyOnceWith('P-042');
+  });
+});
+
+const FEELINGS: Probe = {
+  id: 'feelings',
+  title: 'How do you feel right now?',
+  items: [
+    { id: 'frustrated', label: 'Frustrated', low: 'Not at all', high: 'Very' },
+    {
+      type: 'choice',
+      id: 'focus',
+      label: 'Where was your mind?',
+      options: [
+        { value: 'task', label: 'On the task' },
+        { value: 'elsewhere', label: 'Elsewhere' },
+      ],
+    },
+  ],
+};
+
+/** The study, for tests that pause it from outside. */
+let running: StudySession | null = null;
+const results: (ProbeResult | null)[] = [];
+
+function ProbeTask(): ReactNode {
+  const study = useStudySession();
+  const { ask, open } = useProbes();
+  useEffect(() => {
+    running = study;
+  });
+  return (
+    <div>
+      <h1>The task</h1>
+      <textarea aria-label="Your answer" />
+      <p>{open ? `Asking ${open}` : 'Nothing asked'}</p>
+      <button
+        type="button"
+        onClick={() => {
+          void ask('feelings', { reason: 'tests_failed' }).then((r) => results.push(r));
+        }}
+      >
+        Ask
+      </button>
+      <button type="button" onClick={study.finish}>
+        Done
+      </button>
+    </div>
+  );
+}
+
+async function begin(): Promise<void> {
+  await box('I am 18 or older.').click();
+  await button('Agree and continue').click();
+  await expect.element(heading('The task')).toBeVisible();
+}
+
+const dialog = () => page.getByRole('dialog', { name: 'How do you feel right now?' });
+
+describe('probes', () => {
+  afterEach(() => {
+    results.length = 0;
+    running = null;
+  });
+
+  it('asks from the task, and records the answers at the moment the probe appeared', async () => {
+    const { sink, result } = recordingSink();
+    show({ sinks: [sink] }, { probes: [FEELINGS], children: <ProbeTask /> });
+    await begin();
+    await button('Ask').click();
+    await expect.element(dialog()).toBeVisible();
+    await expect.element(page.getByText('Asking feelings')).toBeInTheDocument();
+    await accessible();
+
+    // Nothing chosen: it says so, and nothing is recorded yet.
+    await dialog().getByRole('button', { name: 'Done' }).click();
+    await expect.element(page.getByText('Choose at least one answer to continue.')).toBeVisible();
+    await page.getByRole('radio', { name: '4' }).click();
+    await page.getByRole('radio', { name: 'On the task' }).click();
+    await accessible();
+    await dialog().getByRole('button', { name: 'Done' }).click();
+    await expect.element(dialog()).not.toBeInTheDocument();
+    await expect.poll(() => results.length).toBe(1);
+    expect(results[0]).toMatchObject({
+      probe: 'feelings',
+      outcome: 'answered',
+      answers: { frustrated: 4, focus: 'task' },
+      paused: false,
+    });
+
+    await button('Done').click();
+    const { streams } = await result;
+    const [marker] = streams['task.markers'] ?? [];
+    // The file keeps three decimals.
+    expect(marker?.t).toBeCloseTo(results[0]?.t ?? NaN, 3);
+    expect(marker).toMatchObject({
+      name: 'probe',
+      source: 'frame',
+      data: {
+        probe: 'feelings',
+        trigger: 'ask',
+        reason: 'tests_failed',
+        outcome: 'answered',
+        rt: results[0]?.rt,
+        paused: false,
+        frustrated: 4,
+        focus: 'task',
+      },
+    });
+    expect(results[0]?.rt).toBeGreaterThan(0);
+  });
+
+  it('asks on a schedule once typing stops, skips with Escape, and gives the focus back', async () => {
+    const { sink, result } = recordingSink();
+    const scheduled = { ...FEELINGS, schedule: { every: 300, quiet: 600, limit: 1 } };
+    show({ sinks: [sink] }, { probes: [scheduled], children: <ProbeTask /> });
+    await begin();
+    const answer = page.getByRole('textbox', { name: 'Your answer' });
+    await answer.click();
+    // Typing keeps it away; it comes once the keys have been still for a while.
+    for (let i = 0; i < 6; i++) {
+      await userEvent.keyboard('a');
+      await new Promise((r) => setTimeout(r, 150));
+      expect(document.querySelector('dialog')).toBeNull();
+    }
+    await expect.element(dialog()).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await expect.element(dialog()).not.toBeInTheDocument();
+    await expect.element(answer).toHaveFocus();
+    // The limit was one.
+    await new Promise((r) => setTimeout(r, 1200));
+    expect(document.querySelector('dialog')).toBeNull();
+
+    await button('Done').click();
+    const probes = (await result).streams['task.markers']?.filter((m) => m.name === 'probe');
+    expect(probes?.map((m) => m.data)).toEqual([
+      expect.objectContaining({
+        trigger: 'schedule',
+        reason: null,
+        outcome: 'skipped',
+        frustrated: null,
+        focus: null,
+      }),
+    ]);
+  });
+
+  it('stays up through a pause, and says so in the data', async () => {
+    show({}, { probes: [FEELINGS], children: <ProbeTask /> });
+    await begin();
+    await button('Ask').click();
+    await expect.element(dialog()).toBeVisible();
+    running?.pause();
+    await expect.element(heading('Paused')).toBeVisible();
+    running?.resume();
+    await expect.element(heading('Paused')).not.toBeInTheDocument();
+    await page.getByRole('radio', { name: '2' }).click();
+    await dialog().getByRole('button', { name: 'Done' }).click();
+    await expect.poll(() => results[0]?.paused).toBe(true);
+  });
+
+  it('gives up after its timeout, and needs every answer where that’s required', async () => {
+    show(
+      {},
+      {
+        probes: [{ ...FEELINGS, timeout: 1500, requireAll: true, skippable: false }],
+        children: <ProbeTask />,
+      },
+    );
+    await begin();
+    await button('Ask').click();
+    await expect.element(dialog()).toBeVisible();
+    await expect.element(dialog().getByRole('button', { name: 'Skip' })).not.toBeInTheDocument();
+    await page.getByRole('radio', { name: '5' }).click();
+    await dialog().getByRole('button', { name: 'Done' }).click();
+    await expect.element(page.getByText('Answer every question to continue.')).toBeVisible();
+    await expect.element(page.getByRole('radio', { name: 'On the task' })).toHaveFocus();
+    // Escape doesn't skip a probe that can't be skipped.
+    await userEvent.keyboard('{Escape}');
+    await expect.element(dialog()).toBeVisible();
+    await expect.poll(() => results[0]?.outcome, { timeout: 3000 }).toBe('timeout');
+    expect(results[0]?.answers).toEqual({ frustrated: 5, focus: null });
+  });
+
+  it('rejects a probe it doesn’t know', async () => {
+    let error: unknown = null;
+    function Asker(): ReactNode {
+      const { ask } = useProbes();
+      return (
+        <button
+          type="button"
+          onClick={() => {
+            ask('nope').catch((e: unknown) => {
+              error = e;
+            });
+          }}
+        >
+          Ask
+        </button>
+      );
+    }
+    show({}, { probes: [FEELINGS], children: <Asker /> });
+    await box('I am 18 or older.').click();
+    await button('Agree and continue').click();
+    await button('Ask').click();
+    await expect.poll(() => error).toBeInstanceOf(TypeError);
+    expect(String(error)).toMatch(/no probe has this id \(have: feelings\)/);
+  });
+});
+
+describe('in Finnish', () => {
+  it('shows every screen, and what the sensors record, in Finnish', async () => {
+    const camera = fakeCamera();
+    camera.describe = (language) =>
+      language === 'fi'
+        ? {
+            title: 'Verkkokamera',
+            summary: 'Kamerakuvasi analysoidaan laitteellasi.',
+            records: ['Missä kasvosi ovat'],
+            neverRecords: ['Videota'],
+            rateHz: 10,
+          }
+        : {
+            title: 'Webcam',
+            summary: 'Your camera image is analysed on your device.',
+            records: ['Where your face is'],
+            neverRecords: ['The video'],
+            rateHz: 10,
+          };
+    show(
+      { sensors: [camera] },
+      {
+        language: 'fi',
+        cameraCheck: false,
+        probes: [{ ...FEELINGS, title: 'Miltä sinusta tuntuu juuri nyt?' }],
+        children: <ProbeTask />,
+        consent: {
+          textVersion: 'v1-fi',
+          information: <p>Teet tehtävän.</p>,
+          statements: ['Olen täyttänyt 18 vuotta.'],
+        },
+      },
+    );
+    await expect.element(page.getByText('Mitä tässä tutkimuksessa tallennetaan')).toBeVisible();
+    await expect.element(page.getByText('Missä kasvosi ovat')).toBeInTheDocument();
+    await button('Hyväksy ja jatka').click();
+    await expect.element(page.getByText('Rastita tämä, jos haluat osallistua.')).toBeVisible();
+    await box('Verkkokamera').click();
+    await box('Olen täyttänyt 18 vuotta.').click();
+    await button('Hyväksy ja jatka').click();
+    await expect.element(heading('The task')).toBeVisible();
+    await expect.element(page.getByText('Tallennetaan', { exact: true })).toBeVisible();
+    await expect.element(button('Tauko')).toBeVisible();
+    await button('Ask').click();
+    await expect.element(button('Valmis')).toBeVisible();
+    await expect.element(button('Ohita')).toBeVisible();
+    await accessible();
+    await button('Ohita').click();
+    await button('Tauko').click();
+    await expect.element(page.getByText(/kamerasi on pois päältä/)).toBeVisible();
   });
 });

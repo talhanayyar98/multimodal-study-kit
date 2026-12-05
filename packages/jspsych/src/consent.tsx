@@ -30,6 +30,8 @@ const info = {
     participant_id: { type: STRING, default: null },
     /** Check the camera picture before the task, if a camera is used. */
     camera_check: { type: BOOL, default: true },
+    /** What participants read, such as `fi`: Finnish and English are built in. */
+    language: { type: STRING, default: null },
     /** Reword or translate what participants see. */
     strings: { type: OBJECT, default: {} },
     /** Translate or reword what each sensor records. */
@@ -54,6 +56,7 @@ interface Given {
   contact: string | null;
   participant_id: string | null;
   camera_check: boolean;
+  language: string | null;
   strings: Partial<Strings>;
   describe_sensor: ConsentOptions['describeSensor'] | null;
 }
@@ -95,6 +98,7 @@ export class ConsentTrial implements JsPsychPlugin<Info> {
       },
       cameraCheck: given.camera_check,
       strings: given.strings,
+      ...(given.language && { language: given.language }),
       ...(given.contact && { contact: given.contact }),
       ...(given.participant_id && { participantId: given.participant_id }),
     });

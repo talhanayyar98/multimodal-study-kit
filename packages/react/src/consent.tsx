@@ -26,7 +26,7 @@ export interface ConsentOptions {
  * "Save a copy" gives the participant that same text.
  */
 export function ConsentForm({ title, ...options }: ConsentOptions & { title: string }): ReactNode {
-  const { study, strings } = useStudyContext();
+  const { study, strings, language } = useStudyContext();
   const { session } = study;
   const [granted, setGranted] = useState<ReadonlySet<string>>(new Set());
   const [confirmed, setConfirmed] = useState<ReadonlySet<string>>(new Set());
@@ -36,7 +36,9 @@ export function ConsentForm({ title, ...options }: ConsentOptions & { title: str
 
   const required = new Set(options.required);
   const statements = options.statements ?? [];
-  const sensors = session.describe().sensors.map((s) => options.describeSensor?.(s) ?? s);
+  const sensors = session
+    .describe(language ?? undefined)
+    .sensors.map((s) => options.describeSensor?.(s) ?? s);
   const ids = sensors.map((s) => s.sensorId);
 
   const toggle = (keys: readonly string[], on: boolean) => {

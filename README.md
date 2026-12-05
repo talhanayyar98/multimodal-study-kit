@@ -4,7 +4,9 @@ Record behavior in browser-based research studies: webcam face features, pointer
 
 - **Private by design.** Pictures from the camera are analysed on the participant’s device and never stored or sent. What was typed isn’t recorded. Nothing contacts a server you didn’t set up.
 - **Consent included.** Participants choose each sensor, and can pause or leave at any time. Leaving deletes their data.
+- **Participants’ own words, on the same clock.** Ask short questions during the task, such as “How do you feel right now?”, on a schedule or when something happens. [Self-reports](docs/react.md#self-reports-during-the-task)
 - **Measured timing.** [See how precise it is](docs/benchmarks.md), and what it costs your page.
+- **In English and Finnish**, from the consent page to the last screen. [Languages](docs/react.md#languages)
 
 > [!NOTE]
 > **Version 0.1.0 is being prepared.** The packages are not published yet, so use them from a clone. Everything is tested in Chromium, Firefox and WebKit. The sign of the head-pose angles is still to be checked with a recorded face.
@@ -53,6 +55,7 @@ Use the packages directly, in a few lines of JavaScript. [Guide](docs/getting-st
 from mmstudykit import load_session
 s = load_session("session_abc123.zip")
 s.epochs("trial", (-500, 3000), "face.headpose")   # head movement around every trial
+s.marker_table("probe")                            # every self-report, one row each
 ```
 
 [The Python package](python/mmstudykit/README.md) · [The file format, for other languages](spec/README.md) · [A server to collect the data](apps/receiver/README.md)

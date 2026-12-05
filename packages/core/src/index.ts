@@ -17,6 +17,7 @@ export type { ConsentInput, SessionDisclosure } from './consent.js';
 export type {
   Sensor,
   SensorContext,
+  SensorDescription,
   SensorDisclosure,
   SensorOptionRequest,
   SensorPrivacyFlags,

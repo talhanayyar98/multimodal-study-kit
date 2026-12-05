@@ -1,4 +1,9 @@
-import type { ColumnSpec, SensorDisclosure, StreamSpec } from '@mmstudykit/core';
+import type {
+  ColumnSpec,
+  SensorDisclosure,
+  SensorOptionRequest,
+  StreamSpec,
+} from '@mmstudykit/core';
 
 import type { FaceAssets } from './assets.js';
 import { BLENDSHAPE_NAMES, blendshapeColumn, LANDMARK_SUBSETS, MESH_SIZE } from './extract.js';
@@ -307,14 +312,61 @@ export function faceStreams(r: Resolved, granted: ReadonlySet<string>): StreamSp
   return streams;
 }
 
-export function describeFace(r: Resolved): Omit<SensorDisclosure, 'sensorId' | 'options'> {
-  const perSecond = r.fps === 1 ? 'once per second' : `${r.fps} times per second`;
-  const records = ['whether a face is visible, and how bright the image is'];
-  if (r.features.has('headPose')) records.push('the orientation and position of your head');
+export function describeFace(
+  r: Resolved,
+  language?: string,
+): Omit<SensorDisclosure, 'sensorId' | 'options'> & { options: SensorOptionRequest[] } {
+  const fi = isFinnish(language);
+  const perSecond = fi
+    ? r.fps === 1
+      ? 'kerran sekunnissa'
+      : `${r.fps} kertaa sekunnissa`
+    : r.fps === 1
+      ? 'once per second'
+      : `${r.fps} times per second`;
+  const records = [
+    fi
+      ? 'näkyvätkö kasvot kuvassa ja kuinka kirkas kuva on'
+      : 'whether a face is visible, and how bright the image is',
+  ];
+  if (r.features.has('headPose'))
+    records.push(fi ? 'pääsi asento ja sijainti' : 'the orientation and position of your head');
   if (r.features.has('blendshapes'))
-    records.push('52 facial-movement scores, such as how much you smile or blink');
+    records.push(
+      fi
+        ? '52 kasvojen liikkeitä kuvaavaa lukua, esimerkiksi kuinka paljon hymyilet tai räpytät silmiäsi'
+        : '52 facial-movement scores, such as how much you smile or blink',
+    );
   if (r.features.has('iris'))
-    records.push('how open your eyes are and where your irises are within your eyes');
+    records.push(
+      fi
+        ? 'kuinka auki silmäsi ovat ja missä kohdassa silmää iiriksesi ovat'
+        : 'how open your eyes are and where your irises are within your eyes',
+    );
+  const options = r.landmarks
+    ? [
+        {
+          id: 'landmarks',
+          title: fi ? 'Kasvojen muotopisteet' : 'Face shape points',
+          description: landmarkOptionText(r, language),
+        },
+      ]
+    : [];
+  if (fi)
+    return {
+      title: 'Verkkokamera',
+      summary: `Kamerakuvasi analysoidaan laitteellasi ${perSecond}. Videota ei koskaan tallenneta eikä lähetetä minnekään.`,
+      records,
+      neverRecords: [
+        'kamerakuvaasi tai videota missään muodossa',
+        r.landmarks
+          ? 'kasvojesi muotoa kuvaavaa karttaa, ellet hyväksy alla olevaa vaihtoehtoa'
+          : 'kasvojesi muotoa kuvaavaa karttaa (kasvoverkkoa)',
+        'mitä kameraa käytät',
+      ],
+      rateHz: r.fps,
+      options,
+    };
   return {
     title: 'Webcam',
     summary: `Your camera image is analysed on your device, ${perSecond}. The video is never saved or sent anywhere.`,
@@ -327,18 +379,28 @@ export function describeFace(r: Resolved): Omit<SensorDisclosure, 'sensorId' | '
       'which camera you use',
     ],
     rateHz: r.fps,
+    options,
   };
 }
 
-export function landmarkOptionText(r: Resolved): string {
+export function landmarkOptionText(r: Resolved, language?: string): string {
   if (!r.landmarks) return '';
+  const perSecond = r.fps / r.landmarksEvery;
+  if (isFinnish(language)) {
+    const what =
+      r.landmarks.name === 'full'
+        ? 'kolmiulotteisen kasvoverkon kaikkien 478 pisteen sijainnit'
+        : `${r.landmarks.indices.length} silmien ympärillä olevan pisteen sijainnit`;
+    return `Tallennetaan myös ${what}, ${String(perSecond).replace('.', ',')} kertaa sekunnissa. Kasvojen muodosta ihmisen voi tunnistaa helpommin kuin muista mittauksista.`;
+  }
   const what =
     r.landmarks.name === 'full'
       ? 'the positions of all 478 points of a 3D face mesh'
       : `the positions of ${r.landmarks.indices.length} points around your eyes`;
-  const rate =
-    r.landmarksEvery === 1
-      ? `${r.fps} times per second`
-      : `${r.fps / r.landmarksEvery} times per second`;
-  return `Also record ${what}, ${rate}. Face shape data can identify a person more easily than the other measures.`;
+  return `Also record ${what}, ${perSecond} times per second. Face shape data can identify a person more easily than the other measures.`;
+}
+
+/** True for Finnish language tags: `fi`, `fi-FI`. */
+function isFinnish(language: string | undefined): boolean {
+  return /^fi(-|$)/i.test(language ?? '');
 }

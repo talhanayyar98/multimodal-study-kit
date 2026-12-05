@@ -600,6 +600,116 @@
     margin: 0 0 0.75rem;
   }
 
+  /* --- Probes: a few questions during the task --- */
+
+  .mmsk-probe {
+    width: min(36rem, calc(100vw - 2rem));
+  }
+
+  .mmsk-probe-text {
+    color: var(--mmsk-muted);
+    margin: 0;
+  }
+
+  .mmsk-probe .mmsk-group {
+    margin-top: 1.5rem;
+  }
+
+  .mmsk-probe .mmsk-group legend {
+    font-size: 1.1875rem;
+  }
+
+  .mmsk-scale {
+    display: grid;
+    gap: 0.375rem;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    margin-top: 0.5rem;
+  }
+
+  .mmsk-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+  }
+
+  /* The real radio button lies over the whole point, so a click anywhere on it counts. */
+  .mmsk-point {
+    display: grid;
+    gap: 0.25rem;
+    justify-items: center;
+    position: relative;
+    text-align: center;
+  }
+
+  .mmsk-point input {
+    cursor: pointer;
+    height: 100%;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    position: absolute;
+    width: 100%;
+  }
+
+  .mmsk-point-value {
+    align-items: center;
+    border: 1.5px solid var(--mmsk-edge);
+    border-radius: min(0.75rem, var(--mmsk-radius));
+    display: flex;
+    font-weight: 650;
+    justify-content: center;
+    min-height: 2.75rem;
+    padding: 0.25rem 0.875rem;
+    width: 100%;
+  }
+
+  .mmsk-point:hover .mmsk-point-value {
+    border-color: var(--mmsk-accent);
+  }
+
+  .mmsk-point:has(input:checked) .mmsk-point-value {
+    background: var(--mmsk-accent);
+    border-color: var(--mmsk-accent);
+    color: var(--mmsk-on-accent);
+  }
+
+  .mmsk-point:has(input:focus-visible) .mmsk-point-value {
+    outline: 3px solid var(--mmsk-accent);
+    outline-offset: 3px;
+  }
+
+  .mmsk-point:has(input[aria-invalid='true']) .mmsk-point-value {
+    border-color: var(--mmsk-danger);
+  }
+
+  .mmsk-point-text,
+  .mmsk-scale-ends {
+    color: var(--mmsk-muted);
+    font-size: 0.9375rem;
+    line-height: 1.3;
+  }
+
+  .mmsk-scale-ends {
+    display: flex;
+    gap: 1rem;
+    justify-content: space-between;
+    margin-top: 0.375rem;
+  }
+
+  .mmsk-scale-ends > :last-child {
+    text-align: end;
+  }
+
+  @media (forced-colors: active) {
+    .mmsk-point:has(input:checked) .mmsk-point-value {
+      background: Highlight;
+      color: HighlightText;
+      forced-color-adjust: none;
+    }
+  }
+
   /* --- Waiting --- */
 
   .mmsk-spinner {

@@ -8,9 +8,11 @@ import { CameraCheck } from './camera-check.js';
 import type { ConsentOptions } from './consent.js';
 import { StudySessionProvider } from './context.js';
 import { StudyBar } from './controls.js';
+import { stringsFor } from './finnish.js';
 import { ConsentGate } from './gate.js';
 import { Icon } from './icons.js';
-import { english } from './strings.js';
+import type { Probe } from './probe.js';
+import { Probes } from './probes.js';
 import type { Strings } from './strings.js';
 
 export interface StudyProps {
@@ -29,6 +31,16 @@ export interface StudyProps {
   contact?: string;
   /** Check the camera picture before the study starts. Default true, if a camera is used. */
   cameraCheck?: boolean;
+  /**
+   * Self-reports during the task, such as "How do you feel right now?": on a schedule, or when
+   * your task calls `useProbes().ask(id)`.
+   */
+  probes?: readonly Probe[];
+  /**
+   * The language participants read, such as `fi`. Finnish and English are built in, for these
+   * screens and for what the built-in sensors record. Your own texts are up to you.
+   */
+  language?: string;
   /** Reword or translate anything participants see. */
   strings?: Partial<Strings>;
   finished?: ReactNode;
@@ -39,6 +51,7 @@ export interface StudyProps {
 }
 
 const DEFAULT_PARAMS = ['pid', 'PROLIFIC_PID'];
+const NO_PROBES: readonly Probe[] = [];
 
 /**
  * A complete study page around your task: consent, camera check, pausing, coming back after a
@@ -58,7 +71,7 @@ export function Study(props: StudyProps): ReactNode {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const strings = { ...english, ...props.strings };
+  const strings = { ...stringsFor(props.language), ...props.strings };
   const id = props.participantId ?? found;
   if (id === null) return <Loading text={strings.loading} />;
   if (!isValidId(id))
@@ -125,7 +138,7 @@ function ParticipantCode(props: {
 }
 
 function Run(props: StudyProps & { participantId: string }): ReactNode {
-  const { config, participantId, title, strings, contact } = props;
+  const { config, participantId, title, strings, contact, language } = props;
   const [session, setSession] = useState<Session | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const creating = useRef<Promise<Session> | null>(null);
@@ -134,7 +147,11 @@ function Run(props: StudyProps & { participantId: string }): ReactNode {
   useEffect(() => {
     mounted.current = true;
     // React's strict mode runs effects twice; there must still be only one session.
-    creating.current ??= Promise.resolve().then(() => createSession(config(participantId)));
+    creating.current ??= Promise.resolve().then(() => {
+      const options = config(participantId);
+      // The session describes its sensors in the participants' language, unless it has its own.
+      return createSession(language && !options.language ? { ...options, language } : options);
+    });
     const { current } = creating;
     current.then(setSession, (error: unknown) => {
       console.error('[mmstudykit] the session could not be created', error);
@@ -158,7 +175,7 @@ function Run(props: StudyProps & { participantId: string }): ReactNode {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [participantId]);
 
-  const text = { ...english, ...strings };
+  const text = { ...stringsFor(language), ...strings };
   if (failure !== null) {
     return (
       <section className="mmsk mmsk-screen" role="alert">
@@ -173,11 +190,13 @@ function Run(props: StudyProps & { participantId: string }): ReactNode {
     );
   }
   if (!session) return <Loading text={text.loading} />;
+  const task = <Probes probes={props.probes ?? NO_PROBES}>{props.children}</Probes>;
   return (
     <StudySessionProvider
       session={session}
       {...(strings ? { strings } : {})}
       {...(contact ? { contact } : {})}
+      {...(language ? { language } : {})}
     >
       <ConsentGate
         {...props.consent}
@@ -187,7 +206,7 @@ function Run(props: StudyProps & { participantId: string }): ReactNode {
         withdrawn={props.withdrawn}
       >
         <StudyBar title={title} />
-        {props.cameraCheck === false ? props.children : <CameraCheck>{props.children}</CameraCheck>}
+        {props.cameraCheck === false ? task : <CameraCheck>{task}</CameraCheck>}
       </ConsentGate>
     </StudySessionProvider>
   );
