@@ -27,7 +27,7 @@ export const MEDIAPIPE_VERSION = '1.2.3';
 export const DEFAULT_ASSETS_BASE = '/mmstudykit-face/';
 
 export interface FaceAssets {
-  /** Folder URL with every file of {@link ASSET_FILES}. Default `/mmstudykit-face/`. */
+  /** Folder URL with the files that `copy-assets` made. Default `/mmstudykit-face/`. */
   base?: string;
   worker?: string;
   engine?: string;

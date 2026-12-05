@@ -3,6 +3,8 @@ import { useStudySession } from '@mmstudykit/react';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
+import { Vents } from './vents';
+
 const QUESTIONS = [
   {
     id: 'energy',
@@ -36,9 +38,14 @@ export function ReadingTask(): ReactNode {
   const question = QUESTIONS[step - 1];
   return (
     <div className="task">
-      <p className="quiet">
-        Step {step + 1} of {QUESTIONS.length + 1}
-      </p>
+      <div className="progress">
+        <p>
+          Step {step + 1} of {QUESTIONS.length + 1}
+        </p>
+        {[null, ...QUESTIONS].map((_, i) => (
+          <i key={i} className={i <= step ? 'reached' : ''} />
+        ))}
+      </div>
       {question ? (
         <Question key={question.id} question={question} onNext={next} />
       ) : (
@@ -67,6 +74,7 @@ function Passage({ onNext }: { onNext: () => void }): ReactNode {
   const { mark } = useStudySession();
   return (
     <article data-mmsk-aoi="passage">
+      <Vents />
       <h1 ref={heading} tabIndex={-1}>
         Life without sunlight
       </h1>

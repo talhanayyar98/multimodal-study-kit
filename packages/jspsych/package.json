@@ -2,6 +2,21 @@
   "name": "@mmstudykit/jspsych",
   "version": "0.0.0",
   "description": "jsPsych 8 extension and consent trial for multimodal-study-kit, also as one file for script tags.",
+  "keywords": [
+    "behavioral-research",
+    "online-experiments",
+    "data-collection",
+    "privacy",
+    "jspsych",
+    "jspsych-extension"
+  ],
+  "homepage": "https://talhanayyar98.github.io/multimodal-study-kit/jspsych",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/talhanayyar98/multimodal-study-kit.git",
+    "directory": "packages/jspsych"
+  },
+  "bugs": "https://github.com/talhanayyar98/multimodal-study-kit/issues",
   "license": "Apache-2.0",
   "type": "module",
   "sideEffects": [
@@ -52,5 +67,8 @@
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

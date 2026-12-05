@@ -36,6 +36,7 @@ export function ConsentGate(props: ConsentGateProps): ReactNode {
         declined ?? (
           <Screen
             key="declined"
+            icon="done"
             title={strings.declinedTitle}
             actions={<Button onClick={study.reconsider}>{strings.reconsider}</Button>}
           >
@@ -47,6 +48,7 @@ export function ConsentGate(props: ConsentGateProps): ReactNode {
       return (
         <Screen
           key="returning"
+          icon="back"
           title={strings.returningTitle}
           actions={
             <>
@@ -77,7 +79,7 @@ export function ConsentGate(props: ConsentGateProps): ReactNode {
     case 'finished':
       return (
         finished ?? (
-          <Screen key="finished" title={strings.finishedTitle}>
+          <Screen key="finished" icon="done" title={strings.finishedTitle}>
             <p>{strings.finishedText}</p>
           </Screen>
         )
@@ -89,6 +91,7 @@ export function ConsentGate(props: ConsentGateProps): ReactNode {
         return (
           <Screen
             key="undeleted"
+            icon="problem"
             help
             title={strings.undeletedTitle}
             actions={
@@ -103,14 +106,14 @@ export function ConsentGate(props: ConsentGateProps): ReactNode {
       }
       return (
         withdrawn ?? (
-          <Screen key="withdrawn" title={strings.withdrawnTitle}>
+          <Screen key="withdrawn" icon="done" title={strings.withdrawnTitle}>
             <p>{strings.withdrawnText}</p>
           </Screen>
         )
       );
     case 'superseded':
       return (
-        <Screen key="superseded" title={strings.supersededTitle}>
+        <Screen key="superseded" icon="window" title={strings.supersededTitle}>
           <p>{strings.supersededText}</p>
         </Screen>
       );
@@ -141,6 +144,7 @@ function Starting(): ReactNode {
   return (
     <Screen
       key="prompt"
+      icon="face"
       title={strings.cameraPromptTitle}
       actions={<Button onClick={study.withdraw}>{strings.decline}</Button>}
     >
@@ -174,6 +178,7 @@ function Problem({ required }: { required: readonly string[] }): ReactNode {
   return (
     <Screen
       key={`problem-${sensor.errorCode ?? ''}`}
+      icon="problem"
       help
       title={strings.problemTitle(sensor.title)}
       actions={
@@ -251,6 +256,7 @@ function Unsaved(): ReactNode {
   return (
     <Screen
       key="unsaved"
+      icon="problem"
       help
       title={strings.unsavedTitle}
       actions={

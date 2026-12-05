@@ -1,0 +1,15 @@
+name: An idea
+description: Something the toolkit should do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: study
+    attributes:
+      label: What are you trying to study?
+      description: The study helps more than the solution you have in mind.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?

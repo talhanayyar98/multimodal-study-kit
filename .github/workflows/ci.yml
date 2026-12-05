@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call: # From release.yml: nothing is published that doesn't pass.
 
 permissions:
   contents: read
@@ -31,6 +32,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Vitest browser mode (core, sensors) and the example e2e need real browsers.
       - run: pnpm --filter @mmstudykit/core exec playwright install --with-deps chromium firefox webkit
+      - run: pnpm run licenses:check
       - run: pnpm run format:check
       - run: pnpm run lint
       - run: pnpm run typecheck

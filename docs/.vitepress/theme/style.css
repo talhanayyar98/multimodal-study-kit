@@ -1,0 +1,95 @@
+/* The same inks and letters as the example study (apps/demo/app/globals.css). */
+:root {
+  --vp-c-brand-1: #2b36d9;
+  --vp-c-brand-2: #1c249c;
+  --vp-c-brand-3: #2b36d9;
+  --vp-c-brand-soft: rgb(43 54 217 / 0.1);
+  --vp-c-text-1: #15142b;
+  --vp-c-text-2: #57586f;
+  --vp-c-bg-alt: #f3f3fb;
+  --vp-c-bg-soft: #f3f3fb;
+  --vp-font-family-base: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+  --vp-home-hero-name-color: #ffd35c;
+  --vp-nav-home-bg-color: var(--vp-c-bg);
+}
+
+.dark {
+  --vp-c-brand-1: #aab1ff;
+  --vp-c-brand-2: #c8ccff;
+  --vp-c-brand-3: #4450ee;
+  --vp-c-brand-soft: rgb(122 132 255 / 0.18);
+  --vp-c-text-1: #ecebff;
+  --vp-c-text-2: #b3b5d6;
+  --vp-c-bg: #15142b;
+  --vp-c-bg-alt: #100f22;
+  --vp-c-bg-elv: #201f3d;
+  --vp-c-bg-soft: #201f3d;
+}
+
+.vp-doc h1,
+.vp-doc h2,
+.vp-doc h3 {
+  letter-spacing: -0.02em;
+}
+
+.vp-doc img {
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 1rem;
+}
+
+/* --- Start page --- */
+
+.VPNavBar.home::before {
+  background-color: var(--vp-c-bg);
+}
+
+.VPHero {
+  background: #2b36d9;
+}
+
+/* Where there's room next to the title. */
+@media (min-width: 76rem) {
+  .VPHero {
+    background: #2b36d9 url('./pens.svg') no-repeat right max(2rem, calc(50% - 36rem)) bottom
+      2.5rem / min(42%, 34rem) auto;
+  }
+}
+
+.VPHero .name,
+.VPHero .text {
+  letter-spacing: -0.035em;
+}
+
+.VPHero .text,
+.VPHero .tagline {
+  color: #fff;
+}
+
+.VPHero .VPButton.brand {
+  background-color: #ffd35c;
+  color: #15142b;
+}
+
+.VPHero .VPButton.alt {
+  background-color: transparent;
+  border-color: #fff;
+  color: #fff;
+}
+
+.VPHero .VPButton:hover {
+  background-color: #fff;
+  border-color: #fff;
+  color: #15142b;
+}
+
+.VPFeatures {
+  margin-top: 2.5rem;
+}
+
+.VPFeature .title {
+  font-size: 1.25rem;
+}
+
+.VPFeature .details {
+  font-size: 1rem;
+}

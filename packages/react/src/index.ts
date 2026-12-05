@@ -21,6 +21,7 @@ export type { ConsentGateProps } from './gate.js';
 export { CameraCheck, CameraPreview } from './camera-check.js';
 export type { CameraCheckProps } from './camera-check.js';
 export { PauseControls, SensorStatus, StudyBar } from './controls.js';
+export { SensorIcon } from './icons.js';
 export { Button, Screen } from './ui.js';
 export type { ButtonProps, ScreenProps } from './ui.js';
 

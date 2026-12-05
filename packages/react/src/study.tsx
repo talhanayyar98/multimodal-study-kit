@@ -9,6 +9,7 @@ import type { ConsentOptions } from './consent.js';
 import { StudySessionProvider } from './context.js';
 import { StudyBar } from './controls.js';
 import { ConsentGate } from './gate.js';
+import { Icon } from './icons.js';
 import { english } from './strings.js';
 import type { Strings } from './strings.js';
 
@@ -161,6 +162,9 @@ function Run(props: StudyProps & { participantId: string }): ReactNode {
   if (failure !== null) {
     return (
       <section className="mmsk mmsk-screen" role="alert">
+        <span className="mmsk-symbol" data-icon="problem">
+          <Icon name="problem" />
+        </span>
         <h1>{text.errorTitle}</h1>
         <p>{text.errorText}</p>
         <p className="mmsk-note">{failure}</p>

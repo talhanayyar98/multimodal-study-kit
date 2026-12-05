@@ -1,6 +1,6 @@
 # PLAN — multimodal-study-kit (working name)
 
-> Status: **M4 done**, 2026-12-04. From M2, the head-pose sign check and the face-detection e2e still wait for the recorded clip (Q5). See [§11](#11-milestones-refined). Every open question in [§12](#12-open-questions) is decided.
+> Status: **M5 done**, 2026-12-05: ready for the first release, which the maintainer starts ([docs/RELEASING.md](docs/RELEASING.md)). From M2, the head-pose sign check and the face-detection e2e still wait for the recorded clip (Q5). See [§11](#11-milestones-refined). Every open question in [§12](#12-open-questions) is decided.
 > This plan covers architecture, the public API (what a researcher's code looks like), the refined milestones, risks, and the questions that need answers before M1.
 > Everything marked _verified_ was checked against current packages or docs on 2026-11-15 (see [§13 Verification log](#13-verification-log)). Everything else is a design proposal.
 
@@ -68,7 +68,7 @@ Most of the brief stands. These are the changes I'm proposing, roughly in order 
 | `apps/demo`         | private               | Next.js demo study and researcher view (static export)                                                                                                                                               | next, react                                                                               |
 | `apps/receiver`     | private               | Reference upload receiver that implements `spec/upload-protocol.md`                                                                                                                                  | express                                                                                   |
 | `spec/`             | n/a                   | Bundle format spec, JSON Schema, upload protocol, **shared conformance fixtures** used by both TS and Python tests                                                                                   | n/a                                                                                       |
-| `docs/`             | n/a                   | Docs site (M5)                                                                                                                                                                                       | n/a                                                                                       |
+| `docs/`             | private               | Docs site (M5)                                                                                                                                                                                       | n/a                                                                                       |
 
 ¹ Confirmed 2026-11-15: the npm scope `@mmstudykit` and the PyPI name `mmstudykit` are both unclaimed. → [Q1](#12-open-questions)
 
@@ -309,7 +309,7 @@ _Verified:_
 
 - `requestVideoFrameCallback` is in Chrome 83+, Safari 15.4+ and Firefox 132+.
 - `captureTime` is optional (aimed at WebRTC, sometimes missing for the first frames), so the timing source is recorded per stream.
-- Timer resolution: Chrome is 100 µs, or 5 µs when cross-origin isolated. Firefox and Safari report around 1 ms. M5 measures and records the real numbers.
+- Timer resolution, measured in M5: Chromium 0.1 ms, or 0.005 ms when cross-origin isolated. Firefox and WebKit 1 ms, or 0.02 ms when isolated.
 
 **Known gaps, documented and recorded rather than hidden:**
 
@@ -478,15 +478,15 @@ User-facing details are in [docs/face.md](docs/face.md); the measurements are in
 
 ## 8. Browser support (expected; confirmed in M2 / M5)
 
-| Feature                          | Chrome / Edge          | Firefox            | Safari             | Degradation                                    |
-| -------------------------------- | ---------------------- | ------------------ | ------------------ | ---------------------------------------------- |
-| rVFC                             | 83+                    | 132+               | 15.4+              | rAF + `currentTime` polling; recorded          |
-| rVFC `captureTime`               | yes (camera)           | partial            | to verify          | `presentationTime`; recorded                   |
-| `getCoalescedEvents`             | yes                    | yes                | 18.2+              | plain `pointermove` only; recorded             |
-| MediaPipe in worker (GPU)        | expected               | to verify          | to verify (≥ 17)   | worker CPU → main thread throttled             |
-| Timer resolution                 | 0.1 ms (5 µs isolated) | ~1 ms (to measure) | ~1 ms (to measure) | documented per browser                         |
-| IndexedDB in private mode        | yes                    | yes (in-memory)    | yes                | memory store; recorded                         |
-| Page Lifecycle `freeze`/`resume` | yes                    | no                 | no                 | wall-clock discontinuity detection still works |
+| Feature                          | Chrome / Edge          | Firefox               | Safari                | Degradation                                    |
+| -------------------------------- | ---------------------- | --------------------- | --------------------- | ---------------------------------------------- |
+| rVFC                             | 83+                    | 132+                  | 15.4+                 | rAF + `currentTime` polling; recorded          |
+| rVFC `captureTime`               | yes (camera)           | partial               | to verify             | `presentationTime`; recorded                   |
+| `getCoalescedEvents`             | yes                    | yes                   | 18.2+                 | plain `pointermove` only; recorded             |
+| MediaPipe in worker (GPU)        | expected               | to verify             | to verify (≥ 17)      | worker CPU → main thread throttled             |
+| Timer resolution                 | 0.1 ms (5 µs isolated) | 1 ms (20 µs isolated) | 1 ms (20 µs isolated) | documented per browser                         |
+| IndexedDB in private mode        | yes                    | yes (in-memory)       | yes                   | memory store; recorded                         |
+| Page Lifecycle `freeze`/`resume` | yes                    | no                    | no                    | wall-clock discontinuity detection still works |
 
 Target baseline: the last two major versions of Chrome, Edge and Firefox, plus Safari ≥ 17 on macOS and iPadOS. Face on phones is best-effort in v0.1. → [Q7](#12-open-questions)
 
@@ -514,33 +514,36 @@ CI notes:
 
 All versions were checked on npm and PyPI on 2026-11-15. Each runtime dependency is justified here, and any new one also goes in its commit message.
 
-| Tool / dep                                 | Version                  | Why                                                                                                                                                    |
-| ------------------------------------------ | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Node                                       | 24 LTS                   | Vitest 5 needs ^22.12 or ^24; ESLint 10 needs ≥ 20.19                                                                                                  |
-| pnpm (workspaces, catalogs)                | 12.21.0                  | Workspace linking; `catalog:` keeps dev-tool versions in one place                                                                                     |
-| Turborepo                                  | 2.11                     | Task graph + caching (brief). At five packages, `pnpm -r` would also do; Turbo earns its keep in CI caching                                            |
-| TypeScript                                 | **6.0.3**                | Not 7.0: typescript-eslint peer range is `<6.1.0` (§0.12)                                                                                              |
-| ESLint + typescript-eslint + @eslint/js    | 10.15 / 8.72 / 10.0      | Type-aware linting (flat config)                                                                                                                       |
-| eslint-config-prettier, Prettier           | 10.1 / 3.10              | Formatting owned by Prettier                                                                                                                           |
-| Vitest + Vite                              | 5.1 / 8.3                | Unit tests; Vite is a required peer of Vitest 5                                                                                                        |
-| ajv (dev)                                  | 8.20                     | Validate fixtures/manifests against the JSON Schema in tests                                                                                           |
-| fflate (core, M1)                          | 0.8.3                    | Streaming zip; small, MIT, tree-shakable. Entry mtime pinned (see §13)                                                                                 |
-| @mediapipe/tasks-vision (face, M2)         | **1.2.3 exact**          | FaceLandmarker (Apache-2.0). Exact pin: the metrics audit (Q3) applies to this build; re-audit on any bump                                             |
-| esbuild (face, dev, M2)                    | 0.28.2                   | Bundles the engine into self-hostable worker/ESM assets and the CLI (MIT). pnpm keeps its install script blocked; the platform binary works without it |
-| IndexedDB wrapper                          | none                     | ~100-line internal wrapper; we need few operations. (`idb` is the fallback if this grows)                                                              |
-| Playwright + @vitest/browser-playwright    | 1.65.1 / 5.1.0           | Vitest browser mode on Chromium/Firefox/WebKit with trusted input (M1); example e2e (M1); fake camera (M2)                                             |
-| Next.js / React (demo, peers)              | 16.5 / 19.3              | Demo app (brief); static export so it can be hosted like a real study. `@mmstudykit/react` also accepts React 18.2                                     |
-| axe-core (dev, M3)                         | 4.14                     | Accessibility checks of every participant screen (MPL-2.0, tests only)                                                                                 |
-| eslint-plugin-react-hooks (dev, M3)        | 7.1                      | React's own lint rules                                                                                                                                 |
-| Atkinson Hyperlegible Next (demo, M3)      | 5.3                      | Self-hosted font made for readability (OFL-1.1). Only the demo uses it                                                                                 |
-| Express (receiver, M3)                     | 5.3                      | Familiar, readable reference server                                                                                                                    |
-| jspsych, html-keyboard-response (dev, M4)  | 8.4 / 2.2                | Tests and the example run against the real jsPsych (MIT). `@mmstudykit/jspsych` itself only uses its types                                             |
-| Changesets (M5)                            | 3.0                      | Versioning/changelogs (brief)                                                                                                                          |
-| Python: numpy, pandas / hatchling / pytest | ≥1.26, ≥2.2 / 1.33 / 9.x | Loader; `requires-python >= 3.11` (3.10 reached end-of-life in Oct 2026)                                                                               |
-| Python dev: mypy, pandas-stubs             | 2.4 / 3.1                | `mypy --strict` over the loader and tests (§9)                                                                                                         |
-| Library build                              | `tsc`                    | ESM + `.d.ts`. esbuild makes the files that can't be ESM: the face engine (M2) and the script-tag build of `jspsych` (M4)                              |
+| Tool / dep                                 | Version                  | Why                                                                                                                                                      |
+| ------------------------------------------ | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Node                                       | 24 LTS                   | Vitest 5 needs ^22.12 or ^24; ESLint 10 needs ≥ 20.19                                                                                                    |
+| pnpm (workspaces, catalogs)                | 12.21.0                  | Workspace linking; `catalog:` keeps dev-tool versions in one place                                                                                       |
+| Turborepo                                  | 2.11                     | Task graph + caching (brief). At five packages, `pnpm -r` would also do; Turbo earns its keep in CI caching                                              |
+| TypeScript                                 | **6.0.3**                | Not 7.0: typescript-eslint peer range is `<6.1.0` (§0.12)                                                                                                |
+| ESLint + typescript-eslint + @eslint/js    | 10.15 / 8.72 / 10.0      | Type-aware linting (flat config)                                                                                                                         |
+| eslint-config-prettier, Prettier           | 10.1 / 3.10              | Formatting owned by Prettier                                                                                                                             |
+| Vitest + Vite                              | 5.1 / 8.3                | Unit tests; Vite is a required peer of Vitest 5                                                                                                          |
+| ajv (dev)                                  | 8.20                     | Validate fixtures/manifests against the JSON Schema in tests                                                                                             |
+| fflate (core, M1)                          | 0.8.3                    | Streaming zip; small, MIT, tree-shakable. Entry mtime pinned (see §13)                                                                                   |
+| @mediapipe/tasks-vision (face, M2)         | **1.2.3 exact**          | FaceLandmarker (Apache-2.0). Exact pin: the metrics audit (Q3) applies to this build; re-audit on any bump                                               |
+| esbuild (face, dev, M2)                    | 0.28.2                   | Bundles the engine into self-hostable worker/ESM assets and the CLI (MIT). pnpm keeps its install script blocked; the platform binary works without it   |
+| IndexedDB wrapper                          | none                     | ~100-line internal wrapper; we need few operations. (`idb` is the fallback if this grows)                                                                |
+| Playwright + @vitest/browser-playwright    | 1.65.1 / 5.1.0           | Vitest browser mode on Chromium/Firefox/WebKit with trusted input (M1); example e2e (M1); fake camera (M2)                                               |
+| Next.js / React (demo, peers)              | 16.5 / 19.3              | Demo app (brief); static export so it can be hosted like a real study. `@mmstudykit/react` also accepts React 18.2                                       |
+| axe-core (dev, M3)                         | 4.14                     | Accessibility checks of every participant screen (MPL-2.0, tests only)                                                                                   |
+| eslint-plugin-react-hooks (dev, M3)        | 7.1                      | React's own lint rules                                                                                                                                   |
+| Atkinson Hyperlegible Next (demo, M3)      | 5.3                      | Self-hosted font made for readability (OFL-1.1). Only the demo and the docs site use it                                                                  |
+| Express (receiver, M3)                     | 5.3                      | Familiar, readable reference server                                                                                                                      |
+| jspsych, html-keyboard-response (dev, M4)  | 8.4 / 2.2                | Tests and the example run against the real jsPsych (MIT). `@mmstudykit/jspsych` itself only uses its types                                               |
+| gifenc (dev, M5)                           | 1.0.3                    | Writes the README’s GIF (MIT, no dependencies). Only runs when someone remakes it                                                                        |
+| TypeDoc + typedoc-plugin-markdown (M5)     | 0.28 / 4.14              | API reference from the source, as Markdown for the site                                                                                                  |
+| VitePress (M5)                             | **2.0 alpha, exact**     | Docs site from the Markdown that’s also read on GitHub. The stable 1.6 is built on Vite 5, which gets no more fixes; 2.0 uses the same Vite as the tests |
+| Changesets (M5)                            | 3.1                      | Versioning/changelogs (brief)                                                                                                                            |
+| Python: numpy, pandas / hatchling / pytest | ≥1.26, ≥2.2 / 1.33 / 9.x | Loader; `requires-python >= 3.11` (3.10 reached end-of-life in Oct 2026)                                                                                 |
+| Python dev: mypy, pandas-stubs             | 2.4 / 3.1                | `mypy --strict` over the loader and tests (§9)                                                                                                           |
+| Library build                              | `tsc`                    | ESM + `.d.ts`. esbuild makes the files that can't be ESM: the face engine (M2) and the script-tag build of `jspsych` (M4)                                |
 
-No GPL or AGPL dependencies (WebGazer is GPL and is not used). M5 adds a CI licence check.
+No GPL or AGPL dependencies (WebGazer is GPL and is not used). CI checks this, and that the published packages only bring permissive licences (`pnpm licenses:check`).
 
 **Tooling telemetry.** Turborepo and Next.js both collect anonymous usage telemetry by default. CI sets `TURBO_TELEMETRY_DISABLED=1` and `NEXT_TELEMETRY_DISABLED=1`, and the README tells contributors how to opt out locally. This doesn't affect participants, but a privacy-first project shouldn't phone home from its own tooling either.
 
@@ -699,6 +702,19 @@ Known limitations:
 - Community files: `CITATION.cff`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md` (including how to report privacy issues), issue templates.
 - Changesets. npm publishing with provenance and PyPI trusted publishing via GitHub OIDC. Licence check in CI.
 - Demo GIF and the v0.1.0 release checklist.
+
+**Status: done (2026-12-05).** Nothing is published yet. What’s left needs the maintainer’s accounts: [docs/RELEASING.md](docs/RELEASING.md).
+
+- **Docs site.** Built from the Markdown files in this repository, so there’s one copy of each guide. The build fails on broken links. No page contacts another server.
+- **Benchmarks.** Measured in three browsers on an Apple M1. Recording with every sensor takes about 1% of the main thread or less.
+- **Release.** Pushing a version tag publishes to npm and PyPI, without stored tokens. One version number for everything, so papers can cite it.
+
+Changes from the plan, found while building:
+
+- **Camera data was lost** for up to two seconds when someone left the camera check in its first seconds. CI on Linux had found it; the fix is in `react` (the removed preview held on to camera pictures).
+- **A smaller public API.** Clock and storage internals, and face geometry helpers, aren’t exported any more. Exports are a promise from the first release on.
+- **The first npm versions are published by hand**, as 0.0.0. npm can only trust a workflow for packages that already exist.
+- **The README is shorter.** Its guide without a framework and its privacy section are now pages of their own.
 
 ---
 

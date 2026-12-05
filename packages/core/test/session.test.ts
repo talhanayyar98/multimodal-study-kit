@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   bundleToZip,
+  CORE_VERSION,
   createSession,
   downloadSink,
   MemoryStore,
@@ -216,7 +217,7 @@ describe('session lifecycle', () => {
     expect(m.privacy.keyIdentityRecorded).toBe(false);
     expect(m.environment.persistence).toBe('memory');
     expect(m.toolkit.packages).toEqual({
-      '@mmstudykit/core': '0.0.0',
+      '@mmstudykit/core': CORE_VERSION,
       '@mmstudykit/test': '0.0.0',
     });
     expect(m.streams.map((s) => s.name)).toEqual([

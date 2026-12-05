@@ -33,6 +33,8 @@ async function serve(options: Partial<ReceiverOptions> = {}): Promise<void> {
 }
 
 beforeEach(() => {
+  // Node 26 has a real sessionStorage, which would carry one test's session into the next.
+  vi.stubGlobal('sessionStorage', undefined);
   dataDir = mkdtempSync(join(tmpdir(), 'mmsk-receiver-'));
 });
 

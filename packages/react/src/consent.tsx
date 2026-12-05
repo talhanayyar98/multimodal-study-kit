@@ -4,6 +4,7 @@ import { useId, useRef, useState } from 'react';
 import type { ReactNode, SyntheticEvent } from 'react';
 
 import { useStudyContext } from './context.js';
+import { SensorIcon } from './icons.js';
 import { readableText, saveTextFile } from './text.js';
 import { Button, Screen } from './ui.js';
 
@@ -90,7 +91,7 @@ export function ConsentForm({ title, ...options }: ConsentOptions & { title: str
               <legend>{strings.recordsTitle}</legend>
               <p>{strings.recordsIntro}</p>
               {sensors.length > 1 && (
-                <div data-mmsk-controls>
+                <div className="mmsk-all" data-mmsk-controls>
                   <Check
                     label={strings.allowAll}
                     checked={ids.every((id) => granted.has(id))}
@@ -171,6 +172,7 @@ function SensorChoice(props: {
   const allowed = granted.has(sensor.sensorId);
   return (
     <div className="mmsk-choice">
+      <SensorIcon sensorId={sensor.sensorId} />
       <Check
         label={sensor.title}
         note={props.required ? strings.needed : null}

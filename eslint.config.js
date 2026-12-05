@@ -20,11 +20,12 @@ export default defineConfig([
     '**/.e2e/**',
     '**/next-env.d.ts',
     'apps/demo/public/**',
+    'docs/.vitepress/cache/**',
   ]),
   js.configs.recommended,
   {
     // Repo scripts run in Node.
-    files: ['**/scripts/**/*.mjs', '**/spike/**/*.mjs'],
+    files: ['**/scripts/**/*.mjs', '**/spike/**/*.mjs', 'benchmarks/*.mjs'],
     languageOptions: {
       globals: {
         process: 'readonly',
@@ -35,6 +36,7 @@ export default defineConfig([
         document: 'readonly',
         btoa: 'readonly',
         URL: 'readonly',
+        setTimeout: 'readonly',
       },
     },
   },

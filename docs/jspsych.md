@@ -6,12 +6,9 @@ Record a [jsPsych 8](https://www.jspsych.org) experiment: webcam face features, 
 
 ## Quickstart
 
-Build the two files (nothing is published yet) and copy them next to your experiment:
+Download `mmstudykit.js` and `mmstudykit.css` from the [latest release](https://github.com/talhanayyar98/multimodal-study-kit/releases/latest) and put them next to your experiment.
 
-```sh
-pnpm install && pnpm build:packages
-cp packages/jspsych/dist/mmstudykit.{js,css} your-experiment/
-```
+> These files are not published yet. Until then, build them in a clone of the repository with `pnpm install && pnpm build:packages`. They’re in `packages/jspsych/dist`.
 
 ```html
 <link rel="stylesheet" href="mmstudykit.css" />
@@ -39,7 +36,7 @@ cp packages/jspsych/dist/mmstudykit.{js,css} your-experiment/
 </script>
 ```
 
-`config` returns the same options as [`createSession()`](../README.md#quickstart). `mmsk` contains everything from the toolkit's packages. With a bundler, import `ConsentTrial` and `StudyExtension` from `@mmstudykit/jspsych` instead, and `@mmstudykit/jspsych/styles.css` once.
+`config` returns the same options as [`createSession()`](getting-started.md#record-a-session). `mmsk` contains everything from the toolkit's packages. With a bundler, install `@mmstudykit/jspsych`, `@mmstudykit/core` and `@mmstudykit/sensors`, and import `ConsentTrial` and `StudyExtension` from `@mmstudykit/jspsych` instead, and `@mmstudykit/jspsych/styles.css` once.
 
 For the webcam, add `mmsk.face({ assets: 'mmstudykit-face/' })` and [its files](face.md#setup).
 

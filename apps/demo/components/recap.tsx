@@ -1,7 +1,7 @@
 'use client';
 import { bundleToZip } from '@mmstudykit/core';
 import type { SessionBundle, Sink } from '@mmstudykit/core';
-import { Screen } from '@mmstudykit/react';
+import { Screen, SensorIcon } from '@mmstudykit/react';
 import Link from 'next/link';
 import { useState } from 'react';
 import type { PointerEvent, ReactNode } from 'react';
@@ -31,6 +31,7 @@ const EVENTS: Record<string, string> = {
 };
 
 interface Row {
+  sensor: string;
   label: string;
   unit: readonly [one: string, many: string];
   total: number;
@@ -72,7 +73,7 @@ export const recapSink: Sink = {
         const i = Math.min(count - 1, Math.max(0, Math.floor((t / durationMs) * count)));
         bins[i] = (bins[i] ?? 0) + 1;
       }
-      rows.push({ label, unit, total: times.length, bins });
+      rows.push({ sensor: stream.split('.')[0] ?? '', label, unit, total: times.length, bins });
     }
     const markers: RecapData['markers'] = [];
     const file = bundle.files.find((f) => f.stream === 'task.markers');
@@ -108,7 +109,7 @@ const amount = (n: number, [one, many]: Row['unit']) =>
 export function Recap(): ReactNode {
   const [data] = useState(latest);
   return (
-    <Screen title="Thank you for taking part">
+    <Screen icon="done" title="Thank you for taking part">
       <p>
         {data
           ? 'This is what was recorded. Move along the timeline to see each moment.'
@@ -116,9 +117,14 @@ export function Recap(): ReactNode {
       </p>
       {data && <Timeline data={data} />}
       {data && (
-        <p>
-          <Link href="/view/">See it as a researcher</Link>
-        </p>
+        <div className="next">
+          <Link className="call" href="/view/">
+            See it as a researcher
+          </Link>
+          <a className="call plain" href={data.url} download={data.filename}>
+            Download the data
+          </a>
+        </div>
       )}
       <p>
         <Link href="/">Back to the start page</Link>
@@ -141,7 +147,7 @@ function Timeline({ data }: { data: RecapData }): ReactNode {
   };
 
   return (
-    <figure className="timeline">
+    <figure className="timeline recap">
       <figcaption aria-live="off">
         {bin === null
           ? `${clock(data.durationMs)} in total`
@@ -150,7 +156,8 @@ function Timeline({ data }: { data: RecapData }): ReactNode {
       {data.rows.map((row) => {
         const max = Math.max(...row.bins);
         return (
-          <div key={row.label} className="lane">
+          <div key={row.label} className="lane" data-sensor={row.sensor}>
+            <SensorIcon sensorId={row.sensor} />
             <strong>{row.label}</strong>
             <span>{amount(bin === null ? row.total : (row.bins[bin] ?? 0), row.unit)}</span>
             <div
@@ -161,14 +168,14 @@ function Timeline({ data }: { data: RecapData }): ReactNode {
                 setBin(null);
               }}
             >
+              {data.markers.map((m, i) => (
+                <i key={i} className="marker" style={{ left: left(inBin(m.t)) }} />
+              ))}
               <svg viewBox={`0 0 ${count} 1`} preserveAspectRatio="none" aria-hidden="true">
                 {row.bins.map((n, i) => (
                   <rect key={i} x={i + 0.15} width={0.7} y={1 - n / max} height={n / max} />
                 ))}
               </svg>
-              {data.markers.map((m, i) => (
-                <i key={i} className="marker" style={{ left: left(inBin(m.t)) }} />
-              ))}
               {bin !== null && <i className="cursor" style={{ left: left(bin) }} />}
             </div>
           </div>
@@ -186,10 +193,7 @@ function Timeline({ data }: { data: RecapData }): ReactNode {
           setBin(Number(event.target.value));
         }}
       />
-      <p className="quiet">Dark lines are events in the task, such as a question appearing.</p>
-      <a className="call" href={data.url} download={data.filename}>
-        Download the data
-      </a>
+      <p className="quiet">Thin lines are events in the task, such as a question appearing.</p>
     </figure>
   );
 }

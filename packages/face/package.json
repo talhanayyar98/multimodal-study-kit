@@ -2,6 +2,22 @@
   "name": "@mmstudykit/face",
   "version": "0.0.0",
   "description": "Webcam face features (MediaPipe Face Landmarker) for multimodal-study-kit. Video never leaves the device.",
+  "keywords": [
+    "behavioral-research",
+    "online-experiments",
+    "data-collection",
+    "privacy",
+    "webcam",
+    "mediapipe",
+    "face-landmarks"
+  ],
+  "homepage": "https://talhanayyar98.github.io/multimodal-study-kit/face",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/talhanayyar98/multimodal-study-kit.git",
+    "directory": "packages/face"
+  },
+  "bugs": "https://github.com/talhanayyar98/multimodal-study-kit/issues",
   "license": "Apache-2.0",
   "type": "module",
   "sideEffects": false,
@@ -43,5 +59,8 @@
   },
   "bin": {
     "mmstudykit-face": "./dist/cli.js"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

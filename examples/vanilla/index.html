@@ -6,36 +6,66 @@
     <title>multimodal-study-kit · vanilla example</title>
     <style>
       :root {
-        color-scheme: light dark;
+        --accent: #2b36d9;
+        --line: #dcdce8;
+        color: #15142b;
         font-family: system-ui, sans-serif;
-        line-height: 1.5;
+        font-size: 1.125rem;
+        line-height: 1.55;
       }
       body {
         margin: 0 auto;
         max-width: 42rem;
-        padding: 1.5rem 1rem 4rem;
+        padding: 2rem 1.25rem 4rem;
       }
       [hidden] {
         display: none !important;
       }
-      .disclosure {
-        border: 1px solid #8884;
-        border-radius: 0.5rem;
+      h1 {
+        font-size: 2.5rem;
+        letter-spacing: -0.03em;
+        line-height: 1.1;
+      }
+      .disclosure,
+      #passage {
+        border: 1.5px solid var(--line);
+        border-radius: 0.875rem;
         margin: 0.75rem 0;
-        padding: 0.75rem 1rem;
+        padding: 0.75rem 1.25rem;
       }
       .disclosure ul {
         margin: 0.25rem 0;
       }
       #passage {
-        border: 1px solid #8884;
-        border-radius: 0.5rem;
-        max-height: 9rem;
+        max-height: 11rem;
         overflow: auto;
-        padding: 0 1rem;
+      }
+      button,
+      input,
+      textarea {
+        border: 1.5px solid #7b7c94;
+        border-radius: 0.875rem;
+        box-sizing: border-box;
+        font: inherit;
+        padding: 0.6rem 1.25rem;
+      }
+      button {
+        background: #fff;
+        color: inherit;
+        cursor: pointer;
+        font-weight: 600;
+      }
+      button:hover {
+        border-color: var(--accent);
+      }
+      #agree,
+      #continue,
+      #finish {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #fff;
       }
       textarea {
-        box-sizing: border-box;
         min-height: 5rem;
         width: 100%;
       }
@@ -46,8 +76,8 @@
         margin: 1rem 0;
       }
       #status {
-        color: #888;
-        font-size: 0.875rem;
+        color: #57586f;
+        font-size: 1rem;
       }
     </style>
   </head>

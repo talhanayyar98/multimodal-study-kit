@@ -2,6 +2,8 @@ packages:
   - packages/*
   - apps/*
   - examples/*
+  - docs
+  - benchmarks
 
 # Dependency build scripts are denied by default. An unlisted one fails `pnpm install` in CI
 # (ERR_PNPM_IGNORED_BUILDS), so every package with a build script needs an explicit decision here.
@@ -11,8 +13,9 @@ allowBuilds:
   esbuild: false
 
 # One place for tool and shared dependency versions; packages reference them as "catalog:".
-# Versions checked against the npm registry on 2026-11-15, M3 and M4 additions on 2026-12-04 (PLAN.md §10).
+# Versions checked against the npm registry on 2026-11-15, M3 and M4 additions on 2026-12-04, M5 on 2026-12-05 (PLAN.md §10).
 catalog:
+  '@changesets/cli': 3.1.0
   '@eslint/js': 10.0.1
   # Exact pin: the metrics-blocking audit (PLAN.md §0.1, Q3) applies to this build. Re-audit on bump.
   '@mediapipe/tasks-vision': 1.2.3
@@ -31,6 +34,7 @@ catalog:
   eslint-plugin-react-hooks: 7.1.1
   express: 5.3.0
   fflate: 0.8.3
+  gifenc: 1.0.3
   jspsych: 8.4.0
   next: 16.5.0
   playwright: 1.65.1
@@ -38,8 +42,12 @@ catalog:
   react: 19.3.1
   react-dom: 19.3.1
   turbo: 2.11.11
+  typedoc: 0.28.20
+  typedoc-plugin-markdown: 4.14.1
   # Pinned to 6.0.x: typescript-eslint 8.72 supports typescript <6.1.0 (TS 7 not yet supported).
   typescript: 6.0.3
   typescript-eslint: 8.72.2
   vite: 8.3.8
+  # A pre-release, because the stable 1.6 is built on Vite 5, which no longer gets fixes.
+  vitepress: 2.0.0-alpha.21
   vitest: 5.1.0

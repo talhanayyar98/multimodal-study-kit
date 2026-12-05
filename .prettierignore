@@ -14,3 +14,5 @@ spec/fixtures/**/*.jsonl
 **/e2e/fixtures/
 apps/demo/public/
 **/next-env.d.ts
+docs/api/
+docs/.vitepress/cache/

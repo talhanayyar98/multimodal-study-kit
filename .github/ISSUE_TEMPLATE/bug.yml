@@ -1,0 +1,29 @@
+name: Something doesn’t work
+description: A bug in the toolkit, its documentation or the example study
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: If it’s about privacy or security, please [report it privately](https://github.com/talhanayyar98/multimodal-study-kit/security/advisories/new) instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what did you expect?
+      description: Include error messages. Please don’t attach real participants’ data.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we see it happen?
+      description: A few lines of code, or the steps in the example study.
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Of the toolkit and the browser. Both are in the recording’s manifest.json.
+      placeholder: 0.1.0, Firefox 159 on Windows 11
+    validations:
+      required: true

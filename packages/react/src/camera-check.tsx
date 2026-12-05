@@ -11,7 +11,14 @@ export function CameraPreview({ sensorId }: { sensorId?: string }): ReactNode {
   const stream = useCameraPreview(sensorId);
   const video = useRef<HTMLVideoElement>(null);
   useEffect(() => {
-    if (video.current) video.current.srcObject = stream;
+    const element = video.current;
+    if (!element) return;
+    element.srcObject = stream;
+    return () => {
+      // A removed video holds on to camera pictures until it's garbage-collected. In Chromium, the
+      // face sensor then got none for up to two seconds.
+      element.srcObject = null;
+    };
   }, [stream]);
   return (
     <video ref={video} className="mmsk-preview" autoPlay muted playsInline aria-hidden="true" />
@@ -85,7 +92,7 @@ function Check(props: CameraCheckProps & { sensorId: string; onDone: () => void 
         )
       }
     >
-      <div className="mmsk-camera" data-good={advice === 'good'}>
+      <div className="mmsk-camera" data-good={passed || advice === 'good'}>
         <CameraPreview sensorId={props.sensorId} />
       </div>
       <p className="mmsk-advice" role="status">

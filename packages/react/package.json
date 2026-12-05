@@ -2,6 +2,21 @@
   "name": "@mmstudykit/react",
   "version": "0.0.0",
   "description": "React components for multimodal-study-kit: consent, camera check, pause and withdrawal, saving.",
+  "keywords": [
+    "behavioral-research",
+    "online-experiments",
+    "data-collection",
+    "privacy",
+    "react",
+    "informed-consent"
+  ],
+  "homepage": "https://talhanayyar98.github.io/multimodal-study-kit/react",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/talhanayyar98/multimodal-study-kit.git",
+    "directory": "packages/react"
+  },
+  "bugs": "https://github.com/talhanayyar98/multimodal-study-kit/issues",
   "license": "Apache-2.0",
   "type": "module",
   "sideEffects": [
@@ -42,5 +57,8 @@
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
