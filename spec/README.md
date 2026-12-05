@@ -35,4 +35,11 @@ JSONL: empty). A withdrawn session's bundle is the manifest alone, with `streams
 - Zip entries all carry the timestamp 1980-01-01 00:00. Zip timestamps are local time, so real ones would reveal the participant's timezone, which the manifest deliberately omits.
 - `schemaVersion` is semver. Readers accept the same major version and ignore unknown fields. Until 1.0.0, minor versions may break compatibility (the changelog will say so).
 
+## Markers with a known shape
+
+Marker names and data are the researcher's, with two exceptions that tools can rely on:
+
+- `trial`: one per jsPsych trial, at the frame it appeared (`source: jspsych`), with everything jsPsych recorded about it.
+- `probe`: one per self-report from `@mmstudykit/react`, at the frame it appeared (`source: frame`). Its data has `probe` (the probe's id), `trigger` (`schedule` or `ask`), `reason` (string or null), `outcome` (`answered`, `skipped` or `timeout`), `rt` (ms from appearing to the answer), `paused` (boolean), and one key per item with the value chosen (number, string or null).
+
 The design rationale is in [`PLAN.md` §6](../PLAN.md#6-export-format).

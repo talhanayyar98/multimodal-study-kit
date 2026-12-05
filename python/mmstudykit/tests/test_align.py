@@ -176,6 +176,25 @@ def test_epochs_as_recorded(make: Make) -> None:
     same(table["marker.rt"], [250, 250, 250, NAN, NAN])
 
 
+def test_probes_are_one_row_each_and_cut_the_time_before_them(make: Make) -> None:
+    """Self-reports from @mmstudykit/react are `probe` markers, as spec/README.md describes."""
+    base = {"probe": "feelings", "trigger": "schedule", "reason": None, "paused": False}
+    s = make(
+        markers=[
+            (400, "probe", {**base, "outcome": "answered", "rt": 2300.5, "frustrated": 4, "focus": "task"}),
+            (800, "probe", {**base, "outcome": "skipped", "rt": 900, "frustrated": None, "focus": None}),
+        ]
+    )
+    probes = s.marker_table("probe")
+    assert probes.index.tolist() == [400, 800]
+    assert probes["outcome"].tolist() == ["answered", "skipped"]
+    same(probes["frustrated"], [4, NAN])
+    # The behaviour in the 300 ms before each probe appeared, with its answers.
+    before = s.epochs("probe", (-300, 0), "face.headpose", rate_hz=10)
+    same(before.groupby("epoch")["face.headpose.x"].mean(), [25, 65])
+    same(before.groupby("epoch")["marker.frustrated"].first(), [4, NAN])
+
+
 def test_a_window_without_rows_is_empty(make: Make) -> None:
     table = make(markers=TRIALS).epochs("trial", (1, 20), "pointer.button")
     assert table.empty and "pointer.button.n" in table

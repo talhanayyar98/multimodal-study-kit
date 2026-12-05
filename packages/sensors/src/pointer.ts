@@ -1,5 +1,6 @@
 import type { ColumnSpec, Sensor, SensorContext, StreamSpec } from '@mmstudykit/core';
 
+import { isFinnish } from './internal/language.js';
 import { SENSORS_PACKAGE, SENSORS_VERSION } from './version.js';
 
 export interface PointerOptions {
@@ -322,22 +323,43 @@ export function pointer(options: PointerOptions = {}): Sensor {
       }
       return streams;
     },
-    describe: () => ({
-      title: 'Mouse, touch and pen',
-      summary:
-        'We record where the pointer is on this page and when you press or release a button.',
-      records: [
-        'pointer position on this page, many times per second',
-        'button presses and releases',
-        ...(aoi
-          ? [
-              'when the pointer enters or leaves parts of the page the researchers marked, and where those parts are',
-            ]
-          : []),
-      ],
-      neverRecords: ['the text or content under the pointer', 'anything outside this page'],
-      rateHz: null,
-    }),
+    describe: (language) =>
+      isFinnish(language)
+        ? {
+            title: 'Hiiri, kosketus ja kynä',
+            summary:
+              'Tallennamme, missä osoitin on tällä sivulla ja milloin painat tai vapautat painikkeen.',
+            records: [
+              'osoittimen sijainti tällä sivulla, monta kertaa sekunnissa',
+              'painikkeiden painallukset ja vapautukset',
+              ...(aoi
+                ? [
+                    'milloin osoitin tulee tutkijoiden merkitsemille sivun osille tai lähtee niiltä, ja missä nämä osat ovat',
+                  ]
+                : []),
+            ],
+            neverRecords: [
+              'osoittimen alla olevaa tekstiä tai sisältöä',
+              'mitään tämän sivun ulkopuolelta',
+            ],
+            rateHz: null,
+          }
+        : {
+            title: 'Mouse, touch and pen',
+            summary:
+              'We record where the pointer is on this page and when you press or release a button.',
+            records: [
+              'pointer position on this page, many times per second',
+              'button presses and releases',
+              ...(aoi
+                ? [
+                    'when the pointer enters or leaves parts of the page the researchers marked, and where those parts are',
+                  ]
+                : []),
+            ],
+            neverRecords: ['the text or content under the pointer', 'anything outside this page'],
+            rateHz: null,
+          },
     start(context) {
       ctx = context;
       counts = { move: 0, coalescedMove: 0, button: 0 };

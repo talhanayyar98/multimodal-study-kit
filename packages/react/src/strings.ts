@@ -1,7 +1,8 @@
 /**
- * Every word participants see, in one place. Pass `strings` to `<Study>` or
- * `<StudySessionProvider>` to translate or reword any of them. (What each sensor records comes
- * from `session.describe()`; pass `describeSensor` to the consent gate to translate that.)
+ * Every word participants see, in one place: `english` and `finnish` are built in, and `language`
+ * on `<Study>` chooses between them. Pass `strings` to `<Study>` or `<StudySessionProvider>` to
+ * translate or reword any of them. (What each sensor records comes from `session.describe()`, in
+ * the session's language; pass `describeSensor` to the consent gate to reword that.)
  */
 export interface Strings {
   loading: string;
@@ -89,6 +90,13 @@ export interface Strings {
   errorTitle: string;
   errorText: string;
   startAgain: string;
+
+  probeDone: string;
+  probeSkip: string;
+  /** A probe with `requireAll` was sent with a question unanswered. */
+  probeAnswerAll: string;
+  /** A probe was sent with no answer at all. */
+  probeAnswerOne: string;
 
   /** `code` identifies the session, so you can find it when someone writes to you. */
   contact: (contact: string, code: string | null) => string;
@@ -246,6 +254,11 @@ export const english: Strings = {
   errorTitle: 'The study couldn’t start',
   errorText: 'Reload the page to try again.',
   startAgain: 'Start again',
+
+  probeDone: 'Done',
+  probeSkip: 'Skip',
+  probeAnswerAll: 'Answer every question to continue.',
+  probeAnswerOne: 'Choose at least one answer to continue.',
 
   contact: (contact, code) =>
     code

@@ -1,6 +1,6 @@
 # PLAN — multimodal-study-kit (working name)
 
-> Status: **M5 done**, 2026-12-05: ready for the first release, which the maintainer starts ([docs/RELEASING.md](docs/RELEASING.md)). From M2, the head-pose sign check and the face-detection e2e still wait for the recorded clip (Q5). See [§11](#11-milestones-refined). Every open question in [§12](#12-open-questions) is decided.
+> Status: **M6 done**, 2026-12-05: self-reports during the task, and Finnish. Ready for the first release, which the maintainer starts ([docs/RELEASING.md](docs/RELEASING.md)). From M2, the head-pose sign check and the face-detection e2e still wait for the recorded clip (Q5). See [§11](#11-milestones-refined). Every open question in [§12](#12-open-questions) is decided.
 > This plan covers architecture, the public API (what a researcher's code looks like), the refined milestones, risks, and the questions that need answers before M1.
 > Everything marked _verified_ was checked against current packages or docs on 2026-11-15 (see [§13 Verification log](#13-verification-log)). Everything else is a design proposal.
 
@@ -715,6 +715,29 @@ Changes from the plan, found while building:
 - **A smaller public API.** Clock and storage internals, and face geometry helpers, aren’t exported any more. Exports are a promise from the first release on.
 - **The first npm versions are published by hand**, as 0.0.0. npm can only trust a workflow for packages that already exist.
 - **The README is shorter.** Its guide without a framework and its privacy section are now pages of their own.
+
+### M6 — Self-reports and Finnish
+
+Added after M5. Behavior alone doesn't say how someone felt, and studies in Finland need Finnish screens.
+
+- **Probes** in `@mmstudykit/react`: `<Study probes={…}>` and `useProbes().ask(id, { reason })`. Rating scales and single choices. Schedules count task time, vary by a jitter, wait for a pause in typing (at most 30 s) and stop at a limit. Participants can skip, unless the study says otherwise. Probes can time out or require every answer. Focus goes back to where it was.
+- **Languages.** `SessionConfig.language`, and `describe(language)` for sensors. The built-in sensors, the React screens and the jsPsych consent trial are in English and Finnish. The demo is in Finnish with `?lang=fi`.
+
+**Status: done (2026-12-05).** Tests cover a probe asked by the task and by a schedule, a pause and a timeout while one is open, Escape, focus, and accessibility, in Chromium, Firefox and WebKit. The demo's end-to-end test answers a probe and checks it in the uploaded data, and takes part in Finnish. Python reads probes with `marker_table` and `epochs`, without changes.
+
+Decisions:
+
+- **A probe is a marker, not a new stream.** The format doesn't change, and `epochs("probe", (-30_000, 0), …)` works right away. Its data is documented in [spec/README.md](spec/README.md#markers-with-a-known-shape).
+- **`t` is when the probe appeared**, and the answer came `rt` later. What happened before a probe is what its answer describes, and the probe itself interrupts what comes after.
+- **Recording continues while a probe is open.** Its keys and clicks are recorded like any others, and the probe's times show which ones they were.
+- **The language isn't in the manifest.** The manifest leaves out language on purpose, and `textVersion` with the hash of the text shows exactly what a participant read. The guide says to put the language in `textVersion`.
+- **jsPsych studies ask with jsPsych's survey plugins.** They're already recorded as `trial` markers.
+
+Known limitations:
+
+- The Finnish hasn't been checked by a native speaker yet.
+- A probe that is open when the page reloads isn't recorded, and isn't asked again.
+- No affect grid or slider yet.
 
 ---
 

@@ -283,6 +283,49 @@ describe('session lifecycle', () => {
     );
   });
 
+  it('describes sensors in the participants’ language, where a sensor knows it', async () => {
+    const finnish = {
+      ...fakeSensor('fi_sensor', { optIn: true }),
+      describe: (language?: string) =>
+        language === 'fi'
+          ? {
+              title: 'Testi',
+              summary: 'Testejä varten.',
+              records: ['lukuja', 'aikoja'],
+              neverRecords: ['kuvia'],
+              rateHz: 100,
+              options: [
+                { id: 'secret', title: 'Salaisuus', description: 'Tallentaa salaisuuden.' },
+              ],
+            }
+          : { title: 'Test', summary: 'For tests.', records: [], neverRecords: [], rateHz: 100 },
+    };
+    const { config } = setup({ language: 'fi', sensors: [finnish, fakeSensor('beta')] });
+    const session = await createSession(config);
+    expect(session.language).toBe('fi');
+    expect(session.sensors.map((s) => s.title)).toEqual(['Testi', 'Fake']);
+
+    const { sensors, text } = session.describe();
+    expect(sensors[0]).toMatchObject({
+      title: 'Testi',
+      options: [{ key: 'fi_sensor.secret', title: 'Salaisuus' }],
+    });
+    // A sensor that only knows English stays in English.
+    expect(sensors[1]?.title).toBe('Fake');
+    expect(text).toContain('Tallennamme: lukuja ja aikoja.\nEmme koskaan tallenna: kuvia.');
+    expect(text).toContain('Valinnainen (Salaisuus): Tallentaa salaisuuden.');
+
+    // Another language on request, and English without one.
+    expect(session.describe('en').sensors[0]?.title).toBe('Test');
+    const english = await createSession({ ...setup().config, participantId: 'P002' });
+    expect(english.language).toBeNull();
+    expect(english.describe().text).toContain('We record: numbers.\nWe never record: pixels.');
+
+    await expect(createSession(setup({ language: 'suomi!' }).config)).rejects.toThrow(
+      /language tag/,
+    );
+  });
+
   it('rejects consent for sensors or options that are not configured', async () => {
     const { config } = setup();
     const session = await createSession(config);

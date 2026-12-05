@@ -2,6 +2,7 @@ import type { ColumnSpec, Sensor, SensorContext, StreamSpec } from '@mmstudykit/
 
 import { eventTarget, isSensitiveTarget, KEY_CATEGORIES, keyCategory } from './internal/keys.js';
 import type { KeyCategory } from './internal/keys.js';
+import { isFinnish } from './internal/language.js';
 import { SENSORS_PACKAGE, SENSORS_VERSION } from './version.js';
 
 export { KEY_CATEGORIES, keyCategory } from './internal/keys.js';
@@ -226,22 +227,55 @@ export function keyboard(options: KeyboardOptions = {}): Sensor {
         },
       ];
     },
-    describe: () => ({
-      title: 'Keyboard timing',
-      summary: 'We record when keys are pressed and released, and what kind of key it was.',
-      records: [
-        'when each key is pressed and released',
-        'the kind of key: letter, digit, punctuation, space, Enter, Tab, Backspace, Delete, arrow or other navigation key, modifier (such as Shift), or other',
-      ],
-      neverRecords: [
-        requestKeyIdentity
-          ? 'which keys you press or what you type, unless you agree to the "Which keys" option'
-          : 'which keys you press or what you type',
-        'anything typed in password fields',
-        ...(scope ? ['keys pressed outside the parts of the page the researchers selected'] : []),
-      ],
-      rateHz: null,
-    }),
+    describe: (language) =>
+      isFinnish(language)
+        ? {
+            title: 'Näppäinten ajoitus',
+            summary:
+              'Tallennamme, milloin näppäimiä painetaan ja vapautetaan, ja minkä tyyppinen näppäin oli kyseessä.',
+            records: [
+              'milloin kutakin näppäintä painetaan ja milloin se vapautetaan',
+              'näppäimen tyyppi: kirjain, numero, välimerkki, välilyönti, Enter, sarkain (Tab), askelpalautin (Backspace), Delete, nuoli- tai muu siirtymisnäppäin, erikoisnäppäin (kuten Shift) tai muu',
+            ],
+            neverRecords: [
+              requestKeyIdentity
+                ? 'mitä näppäimiä painat tai mitä kirjoitat, ellet hyväksy vaihtoehtoa ”Mitkä näppäimet”'
+                : 'mitä näppäimiä painat tai mitä kirjoitat',
+              'mitään salasanakenttiin kirjoitettua',
+              ...(scope
+                ? ['näppäimiä, joita painat tutkijoiden valitsemien sivun osien ulkopuolella']
+                : []),
+            ],
+            rateHz: null,
+            options: requestKeyIdentity
+              ? [
+                  {
+                    id: 'keyIdentity',
+                    title: 'Mitkä näppäimet',
+                    description:
+                      'Tallennetaan myös, mitä näppäintä painettiin (esimerkiksi ”a” tai Enter). Tästä voi päätellä, mitä kirjoitat. Salasanakenttiä ei silti koskaan tallenneta.',
+                  },
+                ]
+              : [],
+          }
+        : {
+            title: 'Keyboard timing',
+            summary: 'We record when keys are pressed and released, and what kind of key it was.',
+            records: [
+              'when each key is pressed and released',
+              'the kind of key: letter, digit, punctuation, space, Enter, Tab, Backspace, Delete, arrow or other navigation key, modifier (such as Shift), or other',
+            ],
+            neverRecords: [
+              requestKeyIdentity
+                ? 'which keys you press or what you type, unless you agree to the "Which keys" option'
+                : 'which keys you press or what you type',
+              'anything typed in password fields',
+              ...(scope
+                ? ['keys pressed outside the parts of the page the researchers selected']
+                : []),
+            ],
+            rateHz: null,
+          },
     privacy: (granted) => ({
       keyIdentityRecorded: requestKeyIdentity && granted.has('keyIdentity'),
     }),

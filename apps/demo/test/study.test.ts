@@ -172,8 +172,17 @@ describe.each(engines)('demo study ($name)', ({ type, camera, launch }) => {
     await title('Life without sunlight').waitFor();
   }
 
-  async function answer(): Promise<void> {
+  /** How reading felt: the probe that comes after the text. */
+  const feeling = (item: string, value: string) =>
+    page.getByRole('group', { name: item }).getByRole('radio', { name: value, exact: true });
+
+  async function answer(check = false): Promise<void> {
     await button('I’ve finished reading').click();
+    await page.getByRole('dialog', { name: 'How did reading that feel?' }).waitFor();
+    if (check) await accessible(page);
+    await feeling('Interested', '4').check();
+    await feeling('Confused', '2').check();
+    await button('Done').click();
     await page.getByLabel('From bacteria that use chemicals').check();
     await button('Next').click();
     await page.getByLabel('Warm springs on the sea floor').check();
@@ -199,7 +208,7 @@ describe.each(engines)('demo study ($name)', ({ type, camera, launch }) => {
     expect(binaryMarkers(stored)).toEqual([]);
     expect(imageFindings('storage', JSON.stringify(stored))).toEqual([]);
 
-    await answer();
+    await answer(true);
     await title('Thank you for taking part').waitFor();
     await accessible(page);
     const left = await page.evaluate(storedData);
@@ -222,17 +231,29 @@ describe.each(engines)('demo study ($name)', ({ type, camera, launch }) => {
     expect(count('keyboard.keystrokes')).toBe('zebra worms'.length);
     if (camera) expect(count('face.frames')).toBeGreaterThan(0);
     const markers = files[join(dir, 'streams/task.markers.jsonl')] ?? '';
-    const names = markers
+    const rows = markers
       .split('\n')
       .filter(Boolean)
-      .map((l) => (JSON.parse(l) as { name: string }).name);
+      .map((l) => JSON.parse(l) as { name: string; data: unknown });
+    const names = rows.map((m) => m.name);
     expect(names.filter((n) => n !== 'camera_check')).toEqual([
       'passage_shown',
       'passage_done',
+      'probe',
       ...['question_shown', 'choice', 'answered'],
       ...['question_shown', 'choice', 'answered'],
       ...['question_shown', 'answered'],
     ]);
+    expect(rows.find((m) => m.name === 'probe')?.data).toMatchObject({
+      probe: 'feelings',
+      trigger: 'ask',
+      reason: 'passage_done',
+      outcome: 'answered',
+      paused: false,
+      interested: 4,
+      confused: 2,
+      bored: null,
+    });
     for (const [path, text] of Object.entries(files)) {
       expect(path).toMatch(/^session_[^/]+\/(manifest\.json|streams\/[a-z_.]+\.(csv|jsonl))$/);
       expect(imageFindings(path, text)).toEqual([]);
@@ -247,6 +268,36 @@ describe.each(engines)('demo study ($name)', ({ type, camera, launch }) => {
     await expect.poll(() => page.locator('td', { hasText: 'question_shown' }).count()).toBe(3);
     await accessible(page);
     expect(escaped).toEqual([]);
+    expect(problems).toEqual([]);
+  });
+
+  it('runs in Finnish, from consent to the last page', async () => {
+    await open('/study/?pid=suomi&lang=fi');
+    await button('Hyväksy ja jatka').waitFor();
+    expect(await page.evaluate(() => document.documentElement.lang)).toBe('fi');
+    await page.getByLabel('Näppäinten ajoitus').waitFor();
+    await accessible(page);
+    if (camera) await page.getByLabel('Salli kaikki alla olevat').check();
+    else
+      for (const name of ['Sivun käyttö', 'Hiiri, kosketus ja kynä', 'Näppäinten ajoitus'])
+        await page.getByLabel(name).check();
+    await page.getByLabel('Olen lukenut tämän sivun').check();
+    await button('Hyväksy ja jatka').click();
+    if (camera) await button('Jatka silti').click({ timeout: 60_000 });
+    await title('Elämää ilman auringonvaloa').waitFor();
+    await button('Olen lukenut tekstin').click();
+    await page.getByRole('dialog', { name: 'Miltä lukeminen tuntui?' }).waitFor();
+    await accessible(page);
+    await button('Ohita').click();
+    await page.getByLabel('Bakteereista, jotka käyttävät').check();
+    await button('Seuraava').click();
+    await page.getByLabel('Lämpimiä lähteitä merenpohjasta').check();
+    await button('Seuraava').click();
+    await button('Valmis').click();
+    await title('Kiitos osallistumisestasi').waitFor();
+    await accessible(page);
+    const manifest = Object.entries(received()).find(([path]) => path.endsWith('manifest.json'));
+    expect(manifest?.[1]).toContain('"textVersion": "demo-2-fi"');
     expect(problems).toEqual([]);
   });
 

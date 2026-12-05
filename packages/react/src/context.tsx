@@ -20,7 +20,7 @@ import {
 } from 'react';
 import type { ReactNode } from 'react';
 
-import { english } from './strings.js';
+import { stringsFor } from './finnish.js';
 import type { Strings } from './strings.js';
 
 /** Where the participant is. Your task is on screen during `running`. */
@@ -78,6 +78,8 @@ export interface StudySession {
 interface StudyContext {
   study: StudySession;
   strings: Strings;
+  /** What participants read, as a language tag, or null for English. */
+  language: string | null;
   contact: string | null;
 }
 
@@ -88,6 +90,11 @@ type Busy = 'starting' | 'saving' | 'withdrawing';
 export interface StudySessionProviderProps {
   /** From `createSession()`. */
   session: Session;
+  /**
+   * The language participants read, such as `fi`. Finnish and English are built in. Default: the
+   * session's `language`.
+   */
+  language?: string;
   /** Reword or translate anything participants see. */
   strings?: Partial<Strings>;
   /** Whom to ask, e.g. an email address. Shown where participants might need help. */
@@ -229,10 +236,14 @@ export function StudySessionProvider(props: StudySessionProviderProps): ReactNod
     () => ({ session, phase, state, sensors, result, ...actions }),
     [session, phase, state, sensors, result, actions],
   );
-  const strings = useMemo(() => ({ ...english, ...props.strings }), [props.strings]);
+  const language = props.language ?? session.language;
+  const strings = useMemo(
+    () => ({ ...stringsFor(language), ...props.strings }),
+    [language, props.strings],
+  );
   const value = useMemo(
-    () => ({ study, strings, contact: contact ?? null }),
-    [study, strings, contact],
+    () => ({ study, strings, language, contact: contact ?? null }),
+    [study, strings, language, contact],
   );
   return <Context.Provider value={value}>{props.children}</Context.Provider>;
 }

@@ -10,11 +10,12 @@
 | `keyboard` | Key down/up times and a coarse category (letter, digit, punctuation, space, Enter, Tab, Backspace, Delete, navigation, modifier, composition, other) | Which key was pressed or what was typed; anything in password, one-time-code or card fields | Key identity (must appear in consent text) |
 | `pointer`  | Position (incl. coalesced samples), buttons, pointer type, enter/leave and geometry of elements you tag as areas of interest                         | Text or content of the elements under the pointer                                           |                                            |
 | `page`     | Visibility, focus/blur, viewport size and zoom, scroll (window and tagged containers), fullscreen, page lifecycle                                    | URLs, titles or page content                                                                |                                            |
+| _probes_   | The answers participants give to your [self-report questions](react.md#self-reports-during-the-task), how long they took, and whether they skipped   | Anything participants didn't choose to answer                                               |                                            |
 | _session_  | Consent record (text version + hash, per-sensor decisions), pauses, clock anchors, coarse browser/OS/device class                                    | Device or camera labels and IDs, fingerprinting signals, IP address, timezone, language     |                                            |
 
 ## How it protects participants
 
-- **Features, not inferences.** The packages output behavioral features, not emotion, engagement or affect labels. That will not change.
+- **Features, not inferences.** The packages output behavioral features, not emotion, engagement or affect labels. That will not change. To know how people felt, ask them: [probes](react.md#self-reports-during-the-task) record their own answers on the same clock as their behavior, and they can always skip.
 - **Nothing more than needed.** No raw video, no key content, pseudonymous IDs that you provide, coarse device info only.
 - **Participants stay in control.** They choose each sensor, and can pause or leave at any time. Leaving deletes the data on their device, tells upload sinks to delete theirs, and keeps only a manifest stub marked `withdrawn`.
 - **No third parties.** The face sensor uses Google’s MediaPipe, which runs on the participant’s device. MediaPipe Tasks 1.0 and later also sends usage metrics to Google by default. The toolkit hosts MediaPipe’s files itself and [blocks that traffic](face.md#privacy).

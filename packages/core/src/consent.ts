@@ -21,37 +21,62 @@ export interface ConsentInput {
 export interface SessionDisclosure {
   sensors: SensorDisclosure[];
   /**
-   * Default English text generated from the configuration. Use it as a starting point inside your
-   * ethics-approved consent form; translate or rewrite as needed and record the version you show.
+   * Default text generated from the configuration, in English or Finnish. Use it as a starting
+   * point inside your ethics-approved consent form; translate or rewrite as needed and record the
+   * version you show.
    */
   text: string;
 }
 
-export function discloseSensor(sensor: Sensor): SensorDisclosure {
-  const base = sensor.describe();
+export function discloseSensor(sensor: Sensor, language?: string): SensorDisclosure {
+  const { options: translated, ...base } = sensor.describe(language);
   return {
     sensorId: sensor.id,
     ...base,
-    options: (sensor.options ?? []).map((o) => ({ ...o, key: `${sensor.id}.${o.id}` })),
+    options: (sensor.options ?? []).map((o) => {
+      const t = translated?.find((x) => x.id === o.id);
+      return {
+        ...o,
+        ...(t && { title: t.title, description: t.description }),
+        key: `${sensor.id}.${o.id}`,
+      };
+    }),
   };
 }
 
-export function describeSensors(sensors: readonly Sensor[]): SessionDisclosure {
-  const disclosures = sensors.map(discloseSensor);
-  return { sensors: disclosures, text: disclosures.map(disclosureText).join('\n\n') };
+export function describeSensors(sensors: readonly Sensor[], language?: string): SessionDisclosure {
+  const disclosures = sensors.map((s) => discloseSensor(s, language));
+  const words = /^fi(-|$)/i.test(language ?? '') ? FINNISH : ENGLISH;
+  return {
+    sensors: disclosures,
+    text: disclosures.map((d) => disclosureText(d, words)).join('\n\n'),
+  };
 }
 
-function disclosureText(d: SensorDisclosure): string {
+const ENGLISH = {
+  record: 'We record',
+  never: 'We never record',
+  optional: 'Optional',
+  and: '; and ',
+};
+const FINNISH = {
+  record: 'Tallennamme',
+  never: 'Emme koskaan tallenna',
+  optional: 'Valinnainen',
+  and: ' ja ',
+};
+
+function disclosureText(d: SensorDisclosure, words: typeof ENGLISH): string {
   const lines = [`${d.title}. ${d.summary}`];
-  if (d.records.length) lines.push(`We record: ${joinList(d.records)}.`);
-  if (d.neverRecords.length) lines.push(`We never record: ${joinList(d.neverRecords)}.`);
-  for (const o of d.options) lines.push(`Optional (${o.title}): ${o.description}`);
+  if (d.records.length) lines.push(`${words.record}: ${joinList(d.records, words.and)}.`);
+  if (d.neverRecords.length) lines.push(`${words.never}: ${joinList(d.neverRecords, words.and)}.`);
+  for (const o of d.options) lines.push(`${words.optional} (${o.title}): ${o.description}`);
   return lines.join('\n');
 }
 
-function joinList(items: readonly string[]): string {
+function joinList(items: readonly string[], and: string): string {
   if (items.length <= 1) return items.join('');
-  return `${items.slice(0, -1).join('; ')}; and ${items.at(-1) ?? ''}`;
+  return `${items.slice(0, -1).join('; ')}${and}${items.at(-1) ?? ''}`;
 }
 
 /**
