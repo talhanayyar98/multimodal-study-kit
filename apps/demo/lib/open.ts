@@ -29,12 +29,17 @@ const USUAL: [stream: string, column: string | null, label: string][] = [
 ];
 const OWN_SENSORS = ['session', 'task', 'page', 'pointer', 'keyboard', 'face'];
 
-export const numberColumns = (recording: Recording, stream: string): string[] =>
-  recording.manifest.streams
-    .find((s) => s.name === stream && !tooLarge(s))
-    ?.columns.slice(1)
+const streamInfo = (recording: Recording, stream: string) =>
+  recording.manifest.streams.find((s) => s.name === stream);
+
+export function numberColumns(recording: Recording, stream: string): string[] {
+  const info = streamInfo(recording, stream);
+  if (!info || tooLarge(info)) return [];
+  return info.columns
+    .slice(1)
     .filter((c) => c.type === 'number' || c.type === 'integer')
-    .map((c) => c.name) ?? [];
+    .map((c) => c.name);
+}
 
 export async function loadLane(
   recording: Recording,
@@ -42,7 +47,7 @@ export async function loadLane(
   column: string | null,
   label = column ? `${stream} ${column}` : stream,
 ): Promise<Lane> {
-  const info = recording.manifest.streams.find((s) => s.name === stream);
+  const info = streamInfo(recording, stream);
   const table = await recording.table(stream);
   const interval = info?.stats.intervalMs?.p50;
   return {
