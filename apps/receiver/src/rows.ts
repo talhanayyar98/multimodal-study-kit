@@ -7,6 +7,9 @@ export interface RowStats {
   intervalMs: null;
 }
 
+const QUOTE = 0x22; // "
+const NEWLINE = 0x0a; // \n
+
 /** Split text into rows, keeping the line ends. CSV fields may contain quoted line breaks. */
 export function splitRows(text: string, csv: boolean): string[] {
   const rows: string[] = [];
@@ -14,8 +17,8 @@ export function splitRows(text: string, csv: boolean): string[] {
   let quoted = false;
   for (let i = 0; i < text.length; i++) {
     const c = text.charCodeAt(i);
-    if (csv && c === 0x22 /* " */) quoted = !quoted;
-    else if (c === 0x0a /* \n */ && !quoted) {
+    if (csv && c === QUOTE) quoted = !quoted;
+    else if (c === NEWLINE && !quoted) {
       rows.push(text.slice(start, i + 1));
       start = i + 1;
     }
