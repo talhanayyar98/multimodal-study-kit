@@ -49,8 +49,8 @@ export class StatsAccumulator {
   result(): StreamStats {
     return {
       count: this.#count,
-      firstT: this.#first === null ? null : round3(this.#first),
-      lastT: this.#last === null ? null : round3(this.#last),
+      firstT: round3OrNull(this.#first),
+      lastT: round3OrNull(this.#last),
       intervalMs:
         this.#withIntervals && this.#sorted
           ? intervalSummary(this.#intervals.subarray(0, this.#n))
@@ -58,6 +58,8 @@ export class StatsAccumulator {
     };
   }
 }
+
+const round3OrNull = (x: number | null): number | null => (x === null ? null : round3(x));
 
 /** Interval summary, or null for fewer than two samples. */
 export function intervalSummary(intervals: Float64Array): StreamStats['intervalMs'] {
