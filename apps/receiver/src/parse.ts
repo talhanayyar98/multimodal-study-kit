@@ -13,6 +13,7 @@ export class RequestError extends Error {
 
 export const SESSION_ID = /^[A-Za-z0-9-]{8,64}$/;
 const STREAM = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
+const MAX_STREAM_LENGTH = 128;
 const MAX_SEQ = 10_000_000;
 
 export interface PartId {
@@ -32,7 +33,7 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function isStream(value: unknown): value is string {
-  return typeof value === 'string' && value.length <= 128 && STREAM.test(value);
+  return typeof value === 'string' && value.length <= MAX_STREAM_LENGTH && STREAM.test(value);
 }
 
 function isSeq(value: unknown): value is number {
