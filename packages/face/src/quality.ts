@@ -13,6 +13,9 @@ function percentile(values: readonly number[], q: number): number | null {
 const round = (x: number | null, p: number) =>
   x === null ? null : Math.round(x * 10 ** p) / 10 ** p;
 
+/** `part / whole` to `p` decimals, or null when there is no whole. */
+const ratio = (part: number, whole: number, p: number) => (whole ? round(part / whole, p) : null);
+
 interface Counts {
   delivered: number;
   skipped: number;
@@ -90,8 +93,8 @@ export class QualityTracker {
       frames_delivered: w.delivered,
       frames_skipped: w.skipped,
       frames_dropped: w.dropped,
-      face_present_ratio: w.processed ? round(w.faces / w.processed, 3) : null,
-      brightness: w.processed ? round(w.brightnessSum / w.processed, 3) : null,
+      face_present_ratio: ratio(w.faces, w.processed, 3),
+      brightness: ratio(w.brightnessSum, w.processed, 3),
       inference_ms_p50: round(percentile(w.inference, 0.5), 2),
       inference_ms_p95: round(percentile(w.inference, 0.95), 2),
       latency_ms_p50: round(percentile(w.latency, 0.5), 2),
@@ -113,8 +116,8 @@ export class QualityTracker {
       framesSkippedByLimiter: c.skipped,
       framesDroppedBusy: c.dropped,
       effectiveFps: this.#activeMs > 0 ? round(c.processed / (this.#activeMs / 1000), 2) : null,
-      facePresentRatio: c.processed ? round(c.faces / c.processed, 3) : null,
-      brightnessMean: c.processed ? round(c.brightnessSum / c.processed, 3) : null,
+      facePresentRatio: ratio(c.faces, c.processed, 3),
+      brightnessMean: ratio(c.brightnessSum, c.processed, 3),
       inferenceMs: {
         p50: round(percentile(c.inference, 0.5), 2),
         p95: round(percentile(c.inference, 0.95), 2),
