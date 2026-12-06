@@ -46,23 +46,25 @@ export async function listStoredSessions(
     .filter((r) => options.studyId === undefined || r.studyId === options.studyId)
     .filter((r) => r.id !== options.except?.id)
     .filter((r) => r.state === 'ended' || Date.now() - lastActivity(r) > ACTIVE_MS)
-    .map((r) => ({
-      id: r.id,
-      studyId: r.studyId,
-      participantId: r.participantId,
-      status: r.state === 'ended' ? 'undelivered' : 'unfinished',
-      startedAt: r.startedAt,
-      lastSeenAt: r.lastSeen?.wallClockMs ?? null,
-      async deliver(sinks) {
-        if (!r.clock) throw new Error('nothing to deliver: recording never started');
-        const status = r.state === 'ended' ? 'completed' : 'incomplete';
-        const bundle = await buildBundle(store, r, status);
-        const results = await runSinks(sinks, (s) => s.onEnd?.(bundle));
-        if (results.every((s) => s.ok)) await store.delete(r.id);
-        return results;
-      },
-      delete: () => store.delete(r.id),
-    }));
+    .map((r): StoredSession => {
+      const ended = r.state === 'ended';
+      return {
+        id: r.id,
+        studyId: r.studyId,
+        participantId: r.participantId,
+        status: ended ? 'undelivered' : 'unfinished',
+        startedAt: r.startedAt,
+        lastSeenAt: r.lastSeen?.wallClockMs ?? null,
+        async deliver(sinks) {
+          if (!r.clock) throw new Error('nothing to deliver: recording never started');
+          const bundle = await buildBundle(store, r, ended ? 'completed' : 'incomplete');
+          const results = await runSinks(sinks, (s) => s.onEnd?.(bundle));
+          if (results.every((s) => s.ok)) await store.delete(r.id);
+          return results;
+        },
+        delete: () => store.delete(r.id),
+      };
+    });
 }
 
 function lastActivity(r: SessionRecord): number {

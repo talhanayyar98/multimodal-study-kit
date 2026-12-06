@@ -47,14 +47,15 @@ export interface ResolvedAssets {
   modelSha256: string | null;
 }
 
+const withTrailingSlash = (path: string): string => (path.endsWith('/') ? path : `${path}/`);
+
 /** Resolve asset URLs against the document, so relative paths work like in HTML. */
 export function resolveAssets(
   assets: string | FaceAssets | undefined,
   baseUrl: string,
 ): ResolvedAssets {
   const a: FaceAssets = typeof assets === 'string' ? { base: assets } : (assets ?? {});
-  let base = a.base ?? DEFAULT_ASSETS_BASE;
-  if (!base.endsWith('/')) base += '/';
+  const base = withTrailingSlash(a.base ?? DEFAULT_ASSETS_BASE);
   const abs = (explicit: string | undefined, file: string) =>
     new URL(explicit ?? base + file, baseUrl).href;
   return {

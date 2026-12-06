@@ -7,6 +7,8 @@ import type { ErrorRequestHandler, RequestHandler, Router } from 'express';
 import { RequestError } from './parse.js';
 import { SessionStore } from './store.js';
 
+const DEFAULT_MAX_SESSION_BYTES = 500_000_000;
+
 export interface ReceiverOptions {
   /** Where sessions are stored. */
   dataDir: string;
@@ -23,7 +25,10 @@ export interface ReceiverOptions {
  * (`app.use('/study-data', createReceiver({ dataDir }))`) or run `pnpm start`.
  */
 export function createReceiver(options: ReceiverOptions): Router {
-  const store = new SessionStore(resolve(options.dataDir), options.maxSessionBytes ?? 500_000_000);
+  const store = new SessionStore(
+    resolve(options.dataDir),
+    options.maxSessionBytes ?? DEFAULT_MAX_SESSION_BYTES,
+  );
   const router = express.Router();
   router.use(cors(options.origins ?? []));
   if (options.token) router.use(requireToken(options.token));

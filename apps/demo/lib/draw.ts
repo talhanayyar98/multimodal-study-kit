@@ -37,6 +37,10 @@ export function firstAt(times: Float64Array, t: number): number {
   return low;
 }
 
+/** Horizontal position of time `t` in the drawing, when `start` to `end` is visible. */
+const xOf = (t: number, start: number, end: number): number =>
+  ((t - start) / (end - start)) * WIDTH;
+
 /** Lowest and highest value. */
 export function range(values: Float64Array): [number, number] {
   let low = Infinity;
@@ -66,7 +70,7 @@ export function linePath(lane: Lane, start: number, end: number): string {
       before = null;
       return;
     }
-    const x = (((t - start) / (end - start)) * WIDTH).toFixed(1);
+    const x = xOf(t, start, end).toFixed(1);
     // A little room, so that the line isn't cut off at its extremes.
     const y = (HEIGHT * (high > low ? 0.95 - ((value - low) / (high - low)) * 0.9 : 0.5)).toFixed(
       1,
@@ -110,7 +114,7 @@ export function barPath(times: Float64Array, start: number, end: number, step: n
   for (let bar = Math.floor(start / step); bar * step < end; bar++) {
     const count = counts.get(bar);
     if (!count) continue;
-    const left = ((bar * step - start) / (end - start)) * WIDTH + width * 0.15;
+    const left = xOf(bar * step, start, end) + width * 0.15;
     path += `M${left.toFixed(1)} ${HEIGHT}V${(HEIGHT * (1 - count / highest)).toFixed(1)}h${(width * 0.7).toFixed(1)}V${HEIGHT}Z`;
   }
   return path;

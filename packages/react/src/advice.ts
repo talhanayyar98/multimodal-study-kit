@@ -2,6 +2,10 @@ import type { BrowserName, CameraAdvice } from './strings.js';
 
 const number = (value: unknown): number | null => (typeof value === 'number' ? value : null);
 
+/** Face widths as a share of the picture. About 60 cm from a typical webcam it's a fifth. */
+const MIN_FACE_WIDTH = 0.1;
+const MAX_FACE_WIDTH = 0.5;
+
 /** Live quality of a camera sensor → the one most useful thing to tell the participant. */
 export function cameraAdvice(
   quality: Readonly<Record<string, unknown>> | null,
@@ -18,9 +22,8 @@ export function cameraAdvice(
     return brightness !== null && brightness > 0.85 ? 'bright' : 'no-face';
   }
   if (brightness !== null && brightness < 0.12) return 'dark';
-  // A face about 60 cm from a typical webcam fills a fifth of the picture's width.
-  if (width !== null && width < 0.1) return 'closer';
-  if (width !== null && width > 0.5) return 'back';
+  if (width !== null && width < MIN_FACE_WIDTH) return 'closer';
+  if (width !== null && width > MAX_FACE_WIDTH) return 'back';
   if (x !== null && y !== null && (Math.abs(x - 0.5) > 0.22 || Math.abs(y - 0.5) > 0.25))
     return 'centre';
   return 'good';

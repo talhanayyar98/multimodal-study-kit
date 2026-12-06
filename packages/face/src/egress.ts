@@ -9,6 +9,8 @@
 /** Hosts the main-thread guard refuses. */
 export const BLOCKED_HOSTS: readonly string[] = ['odml.pa.googleapis.com'];
 
+const BLOCKED = 'blocked by @mmstudykit/face egress guard';
+
 function urlOf(input: RequestInfo | URL, base: string): URL | null {
   try {
     const raw = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
@@ -38,7 +40,7 @@ export function guardWorkerScope(allowed: readonly string[], blocked: string[]):
     const url = urlOf(input, scope.location.href);
     if (!url || !allow.has(url.href.split('#')[0] ?? '')) {
       blocked.push(describe(url));
-      return Promise.reject(new TypeError('blocked by @mmstudykit/face egress guard'));
+      return Promise.reject(new TypeError(BLOCKED));
     }
     return realFetch(input, init);
   };
@@ -57,7 +59,7 @@ export function guardWorkerScope(allowed: readonly string[], blocked: string[]):
         const url = urlOf(u, scope.location.href);
         if (!url || !allow.has(url.href)) {
           blocked.push(describe(url));
-          throw new TypeError('importScripts blocked by @mmstudykit/face egress guard');
+          throw new TypeError(`importScripts ${BLOCKED}`);
         }
       }
       realImport.apply(globalThis, urls);
@@ -86,7 +88,7 @@ export function guardMainThread(hosts: readonly string[] = BLOCKED_HOSTS): MainG
       const url = urlOf(input, g.location?.href ?? 'http://localhost/');
       if (url && hosts.includes(url.hostname)) {
         blocked.push(describe(url));
-        return Promise.reject(new TypeError('blocked by @mmstudykit/face egress guard'));
+        return Promise.reject(new TypeError(BLOCKED));
       }
     }
     return original.call(globalThis, input, init);

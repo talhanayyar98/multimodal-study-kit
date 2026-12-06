@@ -17,6 +17,9 @@ export interface Finding {
   at?: { start: number; end: number };
 }
 
+/** A row of `page.events` or `session.events`. */
+type EventRow = [t: number, type: string, data: Record<string, unknown> | null];
+
 /** Shorter interruptions aren't worth mentioning. */
 const MIN_GAP_MS = 1000;
 
@@ -55,7 +58,7 @@ export async function findGaps(recording: Recording): Promise<Gap[]> {
   let blurred = false;
   let since: number | null = null;
   for (const [i, t] of page.times.entries()) {
-    const [, type, data] = page.row(i) as [number, string, Record<string, unknown> | null];
+    const [, type, data] = page.row(i) as EventRow;
     if (type === 'snapshot') {
       hidden = data?.visibility === 'hidden';
       blurred = data?.focused === false;
@@ -141,7 +144,7 @@ export async function check(recording: Recording, gaps: Gap[]): Promise<Finding[
   };
   const events = await recording.table('session.events');
   events.times.forEach((t, i) => {
-    const [, type, data] = events.row(i) as [number, string, Record<string, unknown> | null];
+    const [, type, data] = events.row(i) as EventRow;
     const text = problems[type]?.(data ?? {});
     if (text && !findings.some((f) => f.text === text))
       findings.push({ text, at: { start: t, end: t } });
