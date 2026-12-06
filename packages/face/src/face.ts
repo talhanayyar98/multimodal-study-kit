@@ -6,13 +6,7 @@ import type { Backend } from './backend.js';
 import { formatOf, openCamera, playVideo, requireWebGl } from './camera.js';
 import type { CameraFormat } from './camera.js';
 import { BLENDSHAPE_NAMES, blendshapeColumn } from './extract.js';
-import {
-  describeFace,
-  faceStreams,
-  IRIS_COLUMNS,
-  landmarkOptionText,
-  resolveOptions,
-} from './options.js';
+import { describeFace, faceStreams, IRIS_COLUMNS, resolveOptions } from './options.js';
 import type { FaceOptions, TimingSource } from './options.js';
 import type { EngineInit, FrameResult } from './protocol.js';
 import { QualityTracker, shouldProcess } from './quality.js';
@@ -269,9 +263,7 @@ export function face(options: FaceOptions = {}): FaceSensor {
     get stream() {
       return stream;
     },
-    options: r.landmarks
-      ? [{ id: 'landmarks', title: 'Face shape points', description: landmarkOptionText(r) }]
-      : [],
+    options: describeFace(r).options,
     config: () => ({
       features: [...r.features],
       fps: r.fps,
@@ -291,7 +283,7 @@ export function face(options: FaceOptions = {}): FaceSensor {
       model: { file: 'face_landmarker.task (float16/1)', sha256: MODEL.sha256 },
     }),
     streams: (granted) => faceStreams(r, granted),
-    describe: () => describeFace(r),
+    describe: (language) => describeFace(r, language),
     privacy: (granted) => ({
       faceLandmarksRecorded:
         r.landmarks && granted.has('landmarks')

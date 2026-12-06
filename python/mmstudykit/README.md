@@ -55,6 +55,13 @@ Without `rate_hz` you get the rows as they were recorded, such as every keystrok
 `s.marker_table("trial")` is one row per marker. With [jsPsych](../../docs/jspsych.md), that's one row
 per trial, with its response and reaction time.
 
+Self-reports from [probes](../../docs/react.md#self-reports-during-the-task) work the same way:
+
+```python
+s.marker_table("probe")                                    # one row per probe, a column per question
+s.epochs("probe", (-30_000, 0), "keyboard.keystrokes")     # the 30 s before each one appeared
+```
+
 ## Files
 
 Streams load on first access and are cached. A zip is read in place, without extracting it.

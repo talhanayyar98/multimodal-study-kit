@@ -87,6 +87,29 @@ describe('options and streams', () => {
   });
 
   it.each([
+    { fps: 1 },
+    { fps: 15 },
+    { features: ['headPose', 'blendshapes', 'iris'] as const },
+    { landmarks: 'full' as const },
+    { landmarks: 'eyes' as const, landmarksEvery: 4, fps: 15 },
+  ])('says the same in Finnish as in English: %j', (options) => {
+    const sensor = face(options);
+    const english = sensor.describe();
+    const finnish = sensor.describe('fi');
+    expect(finnish.title).toBe('Verkkokamera');
+    expect(finnish.summary).toMatch(/ei koskaan tallenneta/);
+    expect(finnish.records).toHaveLength(english.records.length);
+    expect(finnish.neverRecords).toHaveLength(english.neverRecords.length);
+    expect(finnish.options?.map((o) => o.id)).toEqual(sensor.options?.map((o) => o.id));
+    for (const o of finnish.options ?? []) expect(o.description).toMatch(/^Tallennetaan myös/);
+  });
+
+  it('writes rates the Finnish way', () => {
+    const d = face({ landmarks: 'eyes', landmarksEvery: 4, fps: 15 }).describe('fi');
+    expect(d.options?.[0]?.description).toMatch(/, 3,75 kertaa sekunnissa\./);
+  });
+
+  it.each([
     [{ fps: 0 }, /fps/],
     [{ fps: 120 }, /fps/],
     [{ features: ['emotion'] }, /unknown feature/],

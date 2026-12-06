@@ -81,7 +81,13 @@ export default function Home(): ReactNode {
             </Link>
             <p>
               About two minutes. The camera is optional
-              {process.env.NEXT_PUBLIC_UPLOAD_URL ? '.' : ', and nothing is sent anywhere.'}
+              {process.env.NEXT_PUBLIC_UPLOAD_URL
+                ? '.'
+                : ', and nothing is sent anywhere.'} Also{' '}
+              <Link href="/study/?pid=demo&lang=fi" lang="fi">
+                suomeksi
+              </Link>
+              .
             </p>
           </div>
         </section>

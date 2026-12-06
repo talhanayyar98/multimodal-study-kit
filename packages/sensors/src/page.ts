@@ -1,5 +1,6 @@
 import type { Sensor, SensorContext, StreamSpec } from '@mmstudykit/core';
 
+import { isFinnish } from './internal/language.js';
 import { SENSORS_PACKAGE, SENSORS_VERSION } from './version.js';
 
 export interface PageOptions {
@@ -196,21 +197,38 @@ export function page(options: PageOptions = {}): Sensor {
     version: SENSORS_VERSION,
     config: () => ({ scroll, scrollAttribute: scrollAttr }),
     streams,
-    describe: () => ({
-      title: 'Page activity',
-      summary:
-        'We record whether this page is visible and in focus, the size of the window, and how far you scroll.',
-      records: [
-        'when this page is hidden or shown (for example when you switch tabs) and when the window gains or loses focus',
-        'the size of the browser window and whether it is in fullscreen',
-        ...(scroll ? ['how far you scroll'] : []),
-      ],
-      neverRecords: [
-        'the addresses (URLs) or content of pages',
-        'what you do in other tabs or applications',
-      ],
-      rateHz: null,
-    }),
+    describe: (language) =>
+      isFinnish(language)
+        ? {
+            title: 'Sivun käyttö',
+            summary:
+              'Tallennamme, onko tämä sivu näkyvissä ja valittuna, ikkunan koon ja kuinka pitkälle vierität.',
+            records: [
+              'milloin tämä sivu piilotetaan tai tulee näkyviin (esimerkiksi kun vaihdat välilehteä) ja milloin siirryt toiseen ikkunaan tai palaat tähän',
+              'selainikkunan koko ja se, onko se koko näytön tilassa',
+              ...(scroll ? ['kuinka pitkälle vierität'] : []),
+            ],
+            neverRecords: [
+              'sivujen osoitteita (URL) tai sisältöä',
+              'mitä teet muissa välilehdissä tai sovelluksissa',
+            ],
+            rateHz: null,
+          }
+        : {
+            title: 'Page activity',
+            summary:
+              'We record whether this page is visible and in focus, the size of the window, and how far you scroll.',
+            records: [
+              'when this page is hidden or shown (for example when you switch tabs) and when the window gains or loses focus',
+              'the size of the browser window and whether it is in fullscreen',
+              ...(scroll ? ['how far you scroll'] : []),
+            ],
+            neverRecords: [
+              'the addresses (URLs) or content of pages',
+              'what you do in other tabs or applications',
+            ],
+            rateHz: null,
+          },
     start(context) {
       ctx = context;
       counts = { hidden: 0, blur: 0 };

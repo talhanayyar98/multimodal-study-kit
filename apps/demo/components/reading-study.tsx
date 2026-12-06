@@ -3,11 +3,15 @@ import { httpSink } from '@mmstudykit/core';
 import type { SessionConfig } from '@mmstudykit/core';
 import { face } from '@mmstudykit/face';
 import { Study } from '@mmstudykit/react';
+import type { Probe } from '@mmstudykit/react';
 import { keyboard } from '@mmstudykit/sensors/keyboard';
 import { page } from '@mmstudykit/sensors/page';
 import { pointer } from '@mmstudykit/sensors/pointer';
+import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 
+import { languageFromAddress, LanguageProvider } from './language';
+import type { Language } from './language';
 import { Recap, recapSink } from './recap';
 import { ReadingTask } from './reading-task';
 
@@ -23,38 +27,73 @@ function config(participantId: string): SessionConfig {
   };
 }
 
-export function ReadingStudy(): ReactNode {
-  return (
-    <main>
-      <Study
-        title="Reading study"
-        config={config}
-        consent={{
-          textVersion: 'demo-1',
-          information: <Information />,
-          statements: ['I have read this page, and I take part voluntarily.'],
-        }}
-        finished={<Recap />}
-      >
-        <ReadingTask />
-      </Study>
-    </main>
-  );
+/** Asked once the text is read. Learning-related feelings, each on a scale of 1 to 5. */
+function feelings(language: Language): Probe {
+  const fi = language === 'fi';
+  const scale = fi ? { low: 'Ei lainkaan', high: 'Hyvin' } : { low: 'Not at all', high: 'Very' };
+  return {
+    id: 'feelings',
+    title: fi ? 'Miltä lukeminen tuntui?' : 'How did reading that feel?',
+    text: fi ? 'Oikeita tai vääriä vastauksia ei ole.' : 'There are no right or wrong answers.',
+    items: [
+      { id: 'interested', label: fi ? 'Kiinnostunut' : 'Interested', ...scale },
+      { id: 'confused', label: fi ? 'Hämmentynyt' : 'Confused', ...scale },
+      { id: 'bored', label: fi ? 'Pitkästynyt' : 'Bored', ...scale },
+    ],
+  };
 }
 
-/** In a real study, this is your ethics-approved information sheet. */
-function Information(): ReactNode {
+const TEXT = {
+  en: {
+    title: 'Reading study',
+    statement: 'I have read this page, and I take part voluntarily.',
+    task: 'You’ll read a short text, say how reading it felt, and answer three questions about it. It takes about two minutes. You can pause or leave at any time.',
+    uploaded: 'When you finish, your answers are sent to the server of whoever runs this example.',
+    local: 'This is an example. Your data stays in this browser, and you’ll see it at the end.',
+  },
+  fi: {
+    title: 'Lukututkimus',
+    statement: 'Olen lukenut tämän sivun, ja osallistun vapaaehtoisesti.',
+    task: 'Luet lyhyen tekstin, kerrot, miltä lukeminen tuntui, ja vastaat kolmeen sitä koskevaan kysymykseen. Siihen menee noin kaksi minuuttia. Voit pitää tauon tai lopettaa milloin tahansa.',
+    uploaded: 'Kun lopetat, vastauksesi lähetetään tämän esimerkin ylläpitäjän palvelimelle.',
+    local: 'Tämä on esimerkki. Tietosi pysyvät tässä selaimessa, ja näet ne lopuksi.',
+  },
+};
+
+export function ReadingStudy(): ReactNode {
+  const [language, setLanguage] = useState<Language | null>(null);
+  useEffect(() => {
+    const found = languageFromAddress();
+    document.documentElement.lang = found;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setLanguage(found);
+  }, []);
+  // The session is created in the participant's language, so wait until it's known.
+  if (!language) return <main />;
+  const text = TEXT[language];
   return (
-    <>
-      <p>
-        You’ll read a short text and answer three questions about it. It takes about two minutes.
-        You can pause or leave at any time.
-      </p>
-      <p>
-        {uploadUrl
-          ? 'When you finish, your answers are sent to the server of whoever runs this example.'
-          : 'This is an example. Your data stays in this browser, and you’ll see it at the end.'}
-      </p>
-    </>
+    <main>
+      <LanguageProvider value={language}>
+        <Study
+          title={text.title}
+          language={language}
+          config={config}
+          consent={{
+            textVersion: `demo-2-${language}`,
+            information: (
+              <>
+                <p>{text.task}</p>
+                <p>{uploadUrl ? text.uploaded : text.local}</p>
+              </>
+            ),
+            statements: [text.statement],
+          }}
+          probes={[feelings(language)]}
+          finished={<Recap />}
+        >
+          <ReadingTask />
+        </Study>
+      </LanguageProvider>
+    </main>
   );
 }

@@ -49,6 +49,11 @@ export interface SessionConfig {
    * toolkit never derives or collects one. Don't use names or email addresses.
    */
   participantId: string;
+  /**
+   * The language participants read, as a tag such as `fi` or `en-GB`. Sensors describe what they
+   * record in it, if they can, and otherwise in English. The built-in sensors know `en` and `fi`.
+   */
+  language?: string;
   sensors?: readonly Sensor[];
   sinks?: readonly Sink[];
   /**
@@ -169,6 +174,8 @@ const MARKERS_STREAM: StreamSpec = {
 
 const IDENTIFIER = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const SENSOR_ID = /^[a-z][a-z0-9_]*$/;
+/** A BCP 47 language tag, loosely: `fi`, `en-GB`, `zh-Hant-TW`. */
+const LANGUAGE = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$/;
 /** Individually logged guard rejections per stream; the rest are counted. */
 const LOGGED_REJECTIONS = 10;
 const SENSOR_STOP_TIMEOUT_MS = 5000;
@@ -263,6 +270,8 @@ export class Session {
   readonly participantId: string;
   /** True if this session was restored after a page reload. */
   readonly resumed: boolean;
+  /** The language participants read, from the configuration, or null if none was given. */
+  readonly language: string | null;
 
   readonly #config: SessionConfig;
   readonly #sensors: readonly Sensor[];
@@ -312,12 +321,13 @@ export class Session {
     this.#time = config.timeSource ?? browserTimeSource;
     this.studyId = config.studyId;
     this.participantId = config.participantId;
+    this.language = config.language ?? null;
     this.resumed = origin.kind === 'resumed';
     this.#builtin.set('session.events', resolveStream('session', SESSION_EVENTS_STREAM));
     this.#builtin.set('task.markers', resolveStream('task', MARKERS_STREAM));
     this.#sensorStates = this.#sensors.map((s) => ({
       id: s.id,
-      title: s.describe().title,
+      title: s.describe(config.language).title,
       status: 'idle',
       hasPreview: 'stream' in s,
       error: null,
@@ -406,10 +416,11 @@ export class Session {
 
   /**
    * What this configuration records, per sensor, in participant-facing language, plus default
-   * English text. Show it inside your ethics-approved consent form.
+   * text. Show it inside your ethics-approved consent form. In the session's language unless you
+   * name another one.
    */
-  describe(): SessionDisclosure {
-    return describeSensors(this.#sensors);
+  describe(language: string | undefined = this.#config.language): SessionDisclosure {
+    return describeSensors(this.#sensors, language);
   }
 
   /**
@@ -1270,6 +1281,11 @@ function validateConfig(config: SessionConfig): void {
   }
   if (config.studyVersion !== undefined && config.studyVersion.length > 64) {
     throw new TypeError('studyVersion is longer than 64 characters');
+  }
+  if (config.language !== undefined && !LANGUAGE.test(config.language)) {
+    throw new TypeError(
+      `language "${config.language}" must be a language tag, such as fi or en-GB`,
+    );
   }
   const ids = new Set<string>();
   for (const sensor of config.sensors ?? []) {

@@ -91,6 +91,78 @@ There are no live hints such as "look at the screen" during the task, because th
 
 In development, React's strict mode runs effects twice, so a marker set in an effect can appear twice. Production builds run them once.
 
+## Self-reports during the task
+
+A probe is a short set of questions that interrupts the task, such as "How do you feel right now?". Probes are how you get participants' own account of a moment, on the same clock as everything else:
+
+```tsx
+import type { Probe } from '@mmstudykit/react';
+
+const feelings: Probe = {
+  id: 'feelings',
+  title: 'How do you feel right now?',
+  items: [
+    { id: 'frustrated', label: 'Frustrated', low: 'Not at all', high: 'Very' },
+    { id: 'confused', label: 'Confused', low: 'Not at all', high: 'Very' },
+    {
+      type: 'choice',
+      id: 'focus',
+      label: 'Where was your mind just now?',
+      options: [
+        { value: 'task', label: 'On the task' },
+        { value: 'elsewhere', label: 'Somewhere else' },
+      ],
+    },
+  ],
+  // Every 2 minutes of task time, give or take 30 seconds. Leave it out to ask only from your code.
+  schedule: { every: 120_000, jitter: 30_000 },
+};
+
+<Study probes={[feelings]} …>
+```
+
+Ask one yourself when something happens in the task, such as a failed test run:
+
+```tsx
+const { ask } = useProbes();
+const result = await ask('feelings', { reason: 'tests_failed' }); // null if the study ended first
+```
+
+How it behaves:
+
+- **Scheduled probes count task time.** Pauses, time with the page in the background and time spent answering don't count. A scheduled probe waits until the participant hasn't typed or clicked for 2 seconds (`quiet`), so it doesn't cut a word in half, but no longer than 30 seconds (`maxWait`). `limit` caps how many times it's asked. Asking a probe yourself restarts its own countdown.
+- **Participants can skip**, with Skip or Escape, unless you set `skippable: false`. One answer is enough to send it, or all of them with `requireAll: true`. `timeout` closes it unanswered after that much task time.
+- **Focus goes back** to where it was, such as the text field someone was typing in.
+- Recording carries on while a probe is open. Keys and clicks on it are recorded like any others; the probe's own times tell you which ones they were.
+
+Scales have 5 points by default. Use `points` (2 to 11) and `start` for others, such as `start: 0, points: 11`, or `labels` to name every point. Items are your instrument: use the validated wording your study needs, and translate it yourself.
+
+Each probe becomes one `probe` marker at the moment it appeared (`source: frame`), with this data:
+
+| Key        | What it is                                                              |
+| ---------- | ----------------------------------------------------------------------- |
+| `probe`    | the probe's `id`                                                        |
+| `trigger`  | `schedule`, or `ask` if your code asked                                 |
+| `reason`   | what you passed to `ask()`, or null                                     |
+| `outcome`  | `answered`, `skipped` or `timeout`                                      |
+| `rt`       | ms from appearing to the answer                                         |
+| `paused`   | true if the study was paused while it was open; `rt` then includes that |
+| _item ids_ | the value chosen for each item, or null                                 |
+
+In Python, `s.marker_table("probe")` is one row per probe with a column per item, and `s.epochs("probe", (-30_000, 0), "keyboard.keystrokes")` is what happened in the 30 seconds before each one.
+
+## Languages
+
+`language="fi"` shows every screen, and what the built-in sensors record, in Finnish. English is the default. Write your own texts, such as the information sheet, statements and probes, in the same language. Set `<html lang="fi">` too, so screen readers pronounce it right.
+
+```tsx
+<Study language="fi" consent={{ textVersion: 'ethics-v3-fi', … }} …>
+```
+
+The consent record stores the version and a hash of the exact text shown, so put the language in `textVersion`.
+
+Have a native speaker check the Finnish before your ethics committee sees it. For other languages, pass `strings` (every key of [`strings.ts`][strings]) and `consent.describeSensor`. Your own sensors receive the language in `describe(language)`.
+
 ## Options
 
 | Option                              | What it does                                                                   |
@@ -98,6 +170,8 @@ In development, React's strict mode runs effects twice, so a marker set in an ef
 | `consent.required`                  | sensor IDs without which taking part makes no sense, e.g. `['face']`           |
 | `consent.describeSensor`            | translates or rewords what a sensor records                                    |
 | `cameraCheck={false}`               | skips the camera check                                                         |
+| `probes`                            | questions during the task (see [above](#self-reports-during-the-task))         |
+| `language`                          | `fi` for Finnish (see [Languages](#languages))                                 |
 | `contact`                           | whom to ask, shown with the session's code where people might need help        |
 | `strings`                           | translates or rewords everything else (see [`strings.ts`][strings])            |
 | `finished`, `declined`, `withdrawn` | replace those last pages, e.g. with the link back to your recruitment platform |
@@ -124,6 +198,7 @@ The stylesheet is in a cascade layer, so your own rules win without `!important`
 - `<StudyBar>`, or its parts `<SensorStatus>` and `<PauseControls>`
 - `<Screen>`, `<Button>` and `<SensorIcon>`, to make your own pages look the same
 - `useSensorQuality(sensorId)`: live quality, about once per second
+- `<Probes probes={…}>` around your task, and `useProbes()` inside it
 - `useCameraPreview()`: the live camera picture as a `MediaStream`. When you remove a video that showed it, set its `srcObject` to `null`, or the face sensor can miss pictures for a while
 
 ## Data left on a device

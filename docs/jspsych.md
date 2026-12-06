@@ -79,8 +79,13 @@ jsPsych's own data gets the same times, in ms on the session's clock: `mmsk_t_st
 | `contact`         | whom to ask, shown where participants might need help                                                         |
 | `participant_id`  | the pseudonymous ID. By default it comes from `?pid=…` or `?PROLIFIC_PID=…`, or participants enter their code |
 | `camera_check`    | `false` skips the camera check                                                                                |
+| `language`        | `fi` shows the study's screens, and what each sensor records, in Finnish                                      |
 | `strings`         | rewords or translates what participants see (see [`strings.ts`](../packages/react/src/strings.ts))            |
 | `describe_sensor` | rewords or translates what each sensor records                                                                |
+
+## Self-reports
+
+Ask how people feel with jsPsych's own survey plugins, such as `survey-likert`, between trials. Each is a `trial` marker like any other, with the responses in its data.
 
 ## Your own consent
 

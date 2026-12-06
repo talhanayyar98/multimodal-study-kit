@@ -1,6 +1,6 @@
 # Demo study and researcher view
 
-A complete example study: consent, camera check, a short text, three questions, and a look at what was recorded. It's built with [`@mmstudykit/react`](../../docs/react.md) and exported as plain files, so any web server can host it.
+A complete example study: consent, camera check, a short text, a few words on how reading it felt, three questions, and a look at what was recorded. Add `?lang=fi` to the address for the Finnish version. It's built with [`@mmstudykit/react`](../../docs/react.md) and exported as plain files, so any web server can host it.
 
 ```sh
 pnpm install && pnpm build:packages

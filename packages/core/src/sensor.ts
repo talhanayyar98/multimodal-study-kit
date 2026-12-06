@@ -32,6 +32,12 @@ export interface SensorDisclosure {
   options: (SensorOptionRequest & { key: string })[];
 }
 
+/** What `Sensor.describe()` returns. */
+export type SensorDescription = Omit<SensorDisclosure, 'sensorId' | 'options'> & {
+  /** The sensor's `options`, in the language asked for. Matched by `id`; missing ones stay as they are. */
+  options?: readonly SensorOptionRequest[];
+};
+
 /** The privacy flags a sensor can contribute to `manifest.privacy`. */
 export type SensorPrivacyFlags = Partial<
   Pick<PrivacyFlags, 'keyIdentityRecorded' | 'faceLandmarksRecorded'>
@@ -101,8 +107,12 @@ export interface Sensor {
   config(): Record<string, unknown>;
   /** Streams this sensor writes, given which requested options were granted. */
   streams(granted: ReadonlySet<string>): readonly StreamSpec[];
-  /** Participant-facing description of what this configuration records. */
-  describe(): Omit<SensorDisclosure, 'sensorId' | 'options'>;
+  /**
+   * Participant-facing description of what this configuration records. `language` is the tag the
+   * session was configured with, such as `fi`: describe it in that language if you can, and in
+   * English otherwise. Give `options` too if you translate them.
+   */
+  describe(language?: string): SensorDescription;
   /** Contribution to `manifest.privacy`. */
   privacy?(granted: ReadonlySet<string>): SensorPrivacyFlags;
   /**

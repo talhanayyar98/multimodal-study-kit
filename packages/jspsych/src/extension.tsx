@@ -1,7 +1,7 @@
 import { checkPayload } from '@mmstudykit/core';
 import type { Session, SessionMs } from '@mmstudykit/core';
-import { Screen, Study, english, useStudySession } from '@mmstudykit/react';
-import type { StudyProps, StudySession } from '@mmstudykit/react';
+import { Screen, Study, stringsFor, useStudySession } from '@mmstudykit/react';
+import type { Strings, StudyProps, StudySession } from '@mmstudykit/react';
 import type { JsPsych, JsPsychExtension } from 'jspsych';
 import { useEffect } from 'react';
 import type { ReactNode } from 'react';
@@ -125,7 +125,7 @@ export class StudyExtension implements JsPsychExtension {
           {...props}
           finished={
             <Saved
-              strings={{ ...english, ...props.strings }}
+              strings={{ ...stringsFor(props.language), ...props.strings }}
               onShown={() => {
                 this.#markSaved();
                 // They had finished before, and only reloaded before everything was sent.
@@ -262,7 +262,7 @@ function Task(props: { onStart: (study: StudySession) => void; onStop: () => voi
   return null;
 }
 
-function Saved(props: { strings: typeof english; onShown: () => void }): ReactNode {
+function Saved(props: { strings: Strings; onShown: () => void }): ReactNode {
   useEffect(() => {
     props.onShown();
     // eslint-disable-next-line react-hooks/exhaustive-deps
