@@ -107,3 +107,23 @@ def test_a_group_recorded_in_typescript_lines_up() -> None:
             fitted = clock[clock["participant"] == participant].iloc[0]
             assert abs(fitted["offset_ms"] - truth) < 1, (participant, fitted["offset_ms"] - truth)
             assert fitted["rtt_ms"] < 50
+
+
+def test_a_group_across_three_browsers_lands_every_marker_where_it_happened() -> None:
+    """The receiver's tests run a member in Chromium, Firefox and WebKit, and trigger markers.
+
+    They read the server's clock just before and just after each one, so its true moment is known
+    to lie in between. Firefox and WebKit round their clock to 1 ms, hence the margin.
+    """
+    assert ROUNDTRIP_DIR
+    root = Path(ROUNDTRIP_DIR)
+    ticks = json.loads((root / "trio.ticks.json").read_text("utf-8"))
+    with load_groups(root)["trio"] as g:
+        assert sorted(g.members) == ["chromium", "firefox", "webkit"]
+        markers = g.marker_table("tick")
+        assert len(markers) == len(ticks)
+        windows = {(k["participant"], k["i"]): (k["before"], k["after"]) for k in ticks}
+        for t, row in zip(markers.index, markers.itertuples(), strict=True):
+            before, after = windows[(row.participant, row.i)]
+            at = t + g.start_ms
+            assert before - 1.5 <= at <= after + 1.5, (row.participant, row.i, at - before, after - at)
