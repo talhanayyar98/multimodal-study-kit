@@ -22,7 +22,15 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "mypy>=2.4", "pandas-stubs>=2.2"]
+dev = [
+    "pytest>=8",
+    "mypy>=2.4",
+    "pandas-stubs>=2.2",
+    # The notebook (notebooks/ at the repository root): its charts, and running it in the tests.
+    "matplotlib>=3.8",
+    "nbclient>=0.10",
+    "ipykernel>=6.17",
+]
 
 [project.urls]
 Documentation = "https://talhanayyar98.github.io/multimodal-study-kit/python"

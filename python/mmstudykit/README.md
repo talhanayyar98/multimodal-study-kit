@@ -2,11 +2,14 @@
 
 Load session bundles exported by [multimodal-study-kit](../../README.md) into pandas.
 
+To try it without installing anything, [open the notebook in Colab](https://colab.research.google.com/github/talhanayyar98/multimodal-study-kit/blob/main/notebooks/analyse-a-recording.ipynb). It analyses an example recording, or yours from the [demo study](https://talhanayyar98.github.io/multimodal-study-kit/demo/).
+
 ```sh
 pip install mmstudykit
 ```
 
-> This package is not published yet. Until then, install it from a clone: `pip install ./python/mmstudykit`.
+> This package is not published yet. Until then, install it from GitHub:
+> `pip install "mmstudykit @ git+https://github.com/talhanayyar98/multimodal-study-kit#subdirectory=python/mmstudykit"`, or from a clone: `pip install ./python/mmstudykit`.
 
 ```python
 from mmstudykit import load_session
@@ -103,3 +106,7 @@ mypy && pytest
 
 `tests/test_roundtrip.py` reads bundles written by the TypeScript exporter. Run it through
 `pnpm roundtrip` from the repository root.
+
+`tests/test_notebook.py` runs [the notebook](../../notebooks/analyse-a-recording.ipynb) from top to
+bottom on the [example recordings](../../examples/data/README.md). CI also runs it with the versions
+of Python, pandas, NumPy and matplotlib that Colab has.

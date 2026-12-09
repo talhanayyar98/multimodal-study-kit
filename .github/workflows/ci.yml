@@ -41,7 +41,7 @@ jobs:
       - run: xvfb-run -a pnpm run test
 
   python:
-    name: Python ${{ matrix.python }} · mypy, unit
+    name: Python ${{ matrix.python }} · mypy, unit, notebook
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -59,6 +59,26 @@ jobs:
           cache-dependency-path: python/mmstudykit/pyproject.toml
       - run: python -m pip install -e ".[dev]"
       - run: python -m mypy
+      - run: python -m pytest
+
+  colab:
+    name: Python as on Colab · unit, notebook
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: python/mmstudykit
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: python/mmstudykit/pyproject.toml
+      # Researchers open the notebook in Colab, so it must work with what Colab has. These are its
+      # versions on 2026-12-07, from github.com/googlecolab/backend-info (os-info.txt and
+      # pip-freeze.txt). Update them when Colab moves on.
+      - run: python -m pip install pandas==2.2.3 numpy==2.4.6 matplotlib==3.10.0 pytest nbclient ipykernel
+      - run: python -m pip install --no-deps -e .
       - run: python -m pytest
 
   roundtrip:
