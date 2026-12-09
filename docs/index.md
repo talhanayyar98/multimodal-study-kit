@@ -9,6 +9,9 @@ hero:
       text: Get started
       link: /getting-started
     - theme: alt
+      text: Try the demo
+      link: https://talhanayyar98.github.io/multimodal-study-kit/demo/
+    - theme: alt
       text: What gets recorded
       link: /privacy
 features:

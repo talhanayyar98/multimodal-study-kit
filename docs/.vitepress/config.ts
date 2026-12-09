@@ -107,6 +107,7 @@ export default defineConfig({
     nav: [
       { text: 'Guide', link: '/getting-started' },
       { text: 'API', link: '/api/core' },
+      { text: 'Demo', link: 'https://talhanayyar98.github.io/multimodal-study-kit/demo/' },
     ],
     sidebar: [
       {

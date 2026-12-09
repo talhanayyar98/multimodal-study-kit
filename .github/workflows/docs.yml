@@ -1,6 +1,7 @@
-name: Docs
+name: Docs and demo
 
-# Puts the documentation online, so it matches the latest release. Can also be started by hand.
+# Puts the documentation online, so it matches the latest release, and the demo study below it at
+# /demo/. Can also be started by hand.
 on:
   push:
     tags: ['v*']
@@ -10,6 +11,7 @@ permissions: {}
 
 env:
   TURBO_TELEMETRY_DISABLED: '1'
+  NEXT_TELEMETRY_DISABLED: '1'
 
 jobs:
   build:
@@ -24,7 +26,10 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec turbo run build --filter=@mmstudykit/docs
+      - run: pnpm exec turbo run build --filter=@mmstudykit/docs --filter=@mmstudykit/demo
+        env:
+          NEXT_PUBLIC_BASE_PATH: /multimodal-study-kit/demo
+      - run: cp -R apps/demo/out docs/dist/demo
       - uses: actions/upload-pages-artifact@v5
         with:
           path: docs/dist

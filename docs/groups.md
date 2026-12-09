@@ -84,7 +84,9 @@ Time `t` is in ms from when the first member started. [More in the Python guide]
 
 ## Look at it
 
-The demo's researcher view shows a group on one timeline when you open a folder with its members' recordings. To try it on your computer, run the receiver and the demo:
+The demo's researcher view shows a group on one timeline when you open a folder with its members' recordings. [See an example](https://talhanayyar98.github.io/multimodal-study-kit/demo/view/?example=pair-1): two people who did the demo study at the same time. The [notebook](https://colab.research.google.com/github/talhanayyar98/multimodal-study-kit/blob/main/notebooks/analyse-a-recording.ipynb) analyses them in Colab.
+
+To record a group yourself, on your computer, run the receiver and the demo:
 
 ```sh
 pnpm install && pnpm build
