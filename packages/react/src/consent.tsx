@@ -36,9 +36,8 @@ export function ConsentForm({ title, ...options }: ConsentOptions & { title: str
 
   const required = new Set(options.required);
   const statements = options.statements ?? [];
-  const sensors = session
-    .describe(language ?? undefined)
-    .sensors.map((s) => options.describeSensor?.(s) ?? s);
+  const disclosure = session.describe(language ?? undefined);
+  const sensors = disclosure.sensors.map((s) => options.describeSensor?.(s) ?? s);
   const ids = sensors.map((s) => s.sensorId);
 
   const toggle = (keys: readonly string[], on: boolean) => {
@@ -87,7 +86,10 @@ export function ConsentForm({ title, ...options }: ConsentOptions & { title: str
     <Screen title={title} help>
       <form noValidate onSubmit={submit}>
         <div ref={page}>
-          <div className="mmsk-prose">{options.information}</div>
+          <div className="mmsk-prose">
+            {options.information}
+            {disclosure.group && <p>{disclosure.group}</p>}
+          </div>
           {sensors.length > 0 && (
             <fieldset className="mmsk-group">
               <legend>{strings.recordsTitle}</legend>

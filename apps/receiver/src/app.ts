@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { resolve } from 'node:path';
+import { performance } from 'node:perf_hooks';
 
 import express from 'express';
 import type { ErrorRequestHandler, RequestHandler, Router } from 'express';
@@ -46,6 +47,11 @@ export function createReceiver(options: ReceiverOptions): Router {
     await store.withdraw(req.params.id);
     res.sendStatus(204);
   });
+  router.get('/time', (_req, res) => {
+    // Monotonic while the server runs, and in Unix ms, so members of a group line up by it.
+    const t = Math.round((performance.timeOrigin + performance.now()) * 1000) / 1000;
+    res.set('cache-control', 'no-store').json({ t });
+  });
   router.use(onError);
   return router;
 }
@@ -57,7 +63,7 @@ function cors(origins: readonly string[]): RequestHandler {
       res.vary('origin');
       res.set('access-control-allow-origin', origin);
       if (req.method === 'OPTIONS') {
-        res.set('access-control-allow-methods', 'POST, PUT, DELETE');
+        res.set('access-control-allow-methods', 'GET, POST, PUT, DELETE');
         res.set('access-control-allow-headers', 'authorization, content-type');
         res.set('access-control-max-age', '7200');
       }

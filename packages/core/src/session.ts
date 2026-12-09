@@ -1,5 +1,7 @@
 import { SessionClock, browserTimeSource, round3 } from './clock.js';
 import type { TimeSource } from './clock.js';
+import { CLOCK_SYNC_STREAM, ClockSync, DEFAULT_SYNC_INTERVAL_MS } from './clock-sync.js';
+import type { ReferenceClock } from './clock-sync.js';
 import { buildConsentRecord, describeSensors, grantedOptionsFor } from './consent.js';
 import type { ConsentInput, SessionDisclosure } from './consent.js';
 import { detectEnvironment, measureTimerResolution } from './environment.js';
@@ -13,6 +15,7 @@ import {
 import type { SessionBundle } from './export/bundle.js';
 import type {
   ConsentRecord,
+  GroupInfo,
   PrivacyFlags,
   SensorInfo,
   SessionManifest,
@@ -56,6 +59,21 @@ export interface SessionConfig {
   language?: string;
   sensors?: readonly Sensor[];
   sinks?: readonly Sink[];
+  /**
+   * Take part as a member of a group, such as a pair in a pair-programming study, where each
+   * member has their own device and their own session. You provide the IDs, as with
+   * `participantId`. Readers put every member's session on one timeline (`load_group` in Python).
+   */
+  group?: GroupInfo;
+  /**
+   * A clock every member of a group can read, usually `timeServer({ url })` on the server the data
+   * goes to. The session compares its own clock with it while recording (the `clock.sync` stream),
+   * so members can be lined up to within milliseconds. Without it, readers line them up by each
+   * device's wall clock, which can be tens of milliseconds off, or more.
+   */
+  referenceClock?: ReferenceClock;
+  /** Time between comparisons with `referenceClock` while recording, in ms. Default 30,000. */
+  syncIntervalMs?: number;
   /**
    * Where buffered data lives. `'auto'` (default): IndexedDB, falling back to memory when it's
    * unavailable. `'memory'`: never touch IndexedDB (no reload recovery).
@@ -291,6 +309,8 @@ export class Session {
   #recorder: Recorder | null = null;
   #lifecycle: AbortController | null = null;
   #anchorTimer: ReturnType<typeof setInterval> | undefined;
+  #sync: ClockSync | null = null;
+  #syncWarned = false;
   #endT: SessionMs | null = null;
   #localDeleted = false;
   #spilled = false;
@@ -325,6 +345,9 @@ export class Session {
     this.resumed = origin.kind === 'resumed';
     this.#builtin.set('session.events', resolveStream('session', SESSION_EVENTS_STREAM));
     this.#builtin.set('task.markers', resolveStream('task', MARKERS_STREAM));
+    if (config.referenceClock) {
+      this.#builtin.set('clock.sync', resolveStream('clock', CLOCK_SYNC_STREAM));
+    }
     this.#sensorStates = this.#sensors.map((s) => ({
       id: s.id,
       title: s.describe(config.language).title,
@@ -420,7 +443,7 @@ export class Session {
    * name another one.
    */
   describe(language: string | undefined = this.#config.language): SessionDisclosure {
-    return describeSensors(this.#sensors, language);
+    return describeSensors(this.#sensors, language, this.#config.group !== undefined);
   }
 
   /**
@@ -439,11 +462,18 @@ export class Session {
       studyId: this.studyId,
       studyVersion: this.#config.studyVersion ?? null,
       participantId: this.participantId,
+      group: this.#config.group ? { ...this.#config.group } : null,
       state: 'consented',
       startedAt: null,
       endedAt: null,
       consent,
       clock: null,
+      referenceClock: this.#config.referenceClock
+        ? {
+            name: this.#config.referenceClock.name,
+            intervalMs: this.#config.syncIntervalMs ?? DEFAULT_SYNC_INTERVAL_MS,
+          }
+        : null,
       lastSeen: null,
       crossOriginIsolated: false,
       measuredResolutionMs: null,
@@ -574,6 +604,7 @@ export class Session {
       this.#anchorTimer = setInterval(() => {
         this.#anchor();
       }, this.#config.anchorIntervalMs ?? 10_000);
+      this.#startSync();
       await recorder.flush();
       // pause() may have been called while sensors were starting.
       this.#setState(this.#state);
@@ -680,6 +711,7 @@ export class Session {
     record.pauses.push({ startT: t, endT: null });
     record.state = 'paused';
     this.#state = 'paused';
+    this.#sync?.stop();
     this.#event('pause', null, t);
     void this.#recorder?.flush();
     this.#setState('paused');
@@ -694,6 +726,7 @@ export class Session {
     record.state = 'running';
     this.#state = 'running';
     this.#event('resume', null, t);
+    this.#sync?.start();
     for (const r of this.#runtimes.values()) if (r.running) safely(() => r.sensor.resume?.());
     void this.#recorder?.flush();
     this.#setState('running');
@@ -1095,6 +1128,33 @@ export class Session {
     if (d) this.#event('discontinuity', { kind: d.kind, magnitudeMs: d.magnitudeMs }, d.t);
   }
 
+  /** Compare the session clock with the reference clock while recording, if there is one. */
+  #startSync(): void {
+    const reference = this.#config.referenceClock;
+    const clock = this.#clock;
+    if (!reference || !clock) return;
+    this.#sync ??= new ClockSync(
+      reference,
+      () => clock.now(),
+      (row) => {
+        if (this.#state === 'running') this.#append('clock.sync', row);
+      },
+      (error) => {
+        if (this.#syncWarned) return;
+        this.#syncWarned = true;
+        this.#warn(`could not read the reference clock: ${errorMessage(error)}`);
+      },
+      { intervalMs: this.#config.syncIntervalMs ?? DEFAULT_SYNC_INTERVAL_MS },
+    );
+    if (this.#state === 'running') this.#sync.start();
+  }
+
+  /** The clock may have stood still (hidden tab, sleep): compare again, and anchor. */
+  #wake(): void {
+    this.#anchor();
+    this.#sync?.again();
+  }
+
   #attachLifecycle(): void {
     if (typeof document === 'undefined' || typeof addEventListener !== 'function') return;
     const lifecycle = new AbortController();
@@ -1107,34 +1167,26 @@ export class Session {
       this.#spill();
       void this.#recorder?.flush();
     };
+    const wake = () => {
+      this.#wake();
+    };
     document.addEventListener(
       'visibilitychange',
       () => {
         if (document.visibilityState === 'hidden') flushNow();
-        else this.#anchor();
+        else wake();
       },
       opts,
     );
     addEventListener('pagehide', flushNow, opts);
-    addEventListener(
-      'pageshow',
-      () => {
-        this.#anchor();
-      },
-      opts,
-    );
+    addEventListener('pageshow', wake, opts);
     // Page Lifecycle API (Chromium): a frozen tab may be discarded without further events.
     document.addEventListener('freeze', flushNow, opts);
-    document.addEventListener(
-      'resume',
-      () => {
-        this.#anchor();
-      },
-      opts,
-    );
+    document.addEventListener('resume', wake, opts);
   }
 
   #detach(): void {
+    this.#sync?.stop();
     this.#lifecycle?.abort();
     this.#lifecycle = null;
     if (this.#anchorTimer !== undefined) clearInterval(this.#anchorTimer);
@@ -1286,6 +1338,34 @@ function validateConfig(config: SessionConfig): void {
     throw new TypeError(
       `language "${config.language}" must be a language tag, such as fi or en-GB`,
     );
+  }
+  const { group, referenceClock, syncIntervalMs } = config;
+  if (group !== undefined) {
+    if (typeof group.id !== 'string' || !IDENTIFIER.test(group.id)) {
+      throw new TypeError(
+        'group.id must be 1–128 characters: letters, digits and . _ : - (starting with a letter or digit)',
+      );
+    }
+    if (
+      group.role !== undefined &&
+      (typeof group.role !== 'string' || !IDENTIFIER.test(group.role))
+    ) {
+      throw new TypeError(
+        'group.role must be 1–128 characters: letters, digits and . _ : - (starting with a letter or digit)',
+      );
+    }
+  }
+  if (
+    referenceClock !== undefined &&
+    (typeof referenceClock.read !== 'function' ||
+      !/^[a-z][a-z0-9-]{0,63}$/.test(referenceClock.name))
+  ) {
+    throw new TypeError(
+      'referenceClock must have a read() method and a name in lowercase letters, digits and -',
+    );
+  }
+  if (syncIntervalMs !== undefined && !(syncIntervalMs >= 1000 && syncIntervalMs <= 3_600_000)) {
+    throw new TypeError('syncIntervalMs must be between 1,000 and 3,600,000');
   }
   const ids = new Set<string>();
   for (const sensor of config.sensors ?? []) {

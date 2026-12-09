@@ -2,7 +2,9 @@ import type { ClockState, LastSeen } from '../clock.js';
 import type {
   ConsentRecord,
   EnvironmentInfo,
+  GroupInfo,
   PrivacyFlags,
+  ReferenceClockInfo,
   SensorInfo,
   SessionMs,
 } from '../manifest.js';
@@ -26,12 +28,16 @@ export interface SessionRecord {
   studyId: string;
   studyVersion: string | null;
   participantId: string;
+  /** Missing in records saved before groups existed. */
+  group?: GroupInfo | null;
   state: PersistedState;
   /** ISO time of the first `start()`, null before. */
   startedAt: string | null;
   endedAt: string | null;
   consent: ConsentRecord;
   clock: ClockState | null;
+  /** The reference clock compared with, if any. Missing in records saved before it existed. */
+  referenceClock?: ReferenceClockInfo | null;
   lastSeen: LastSeen | null;
   crossOriginIsolated: boolean;
   measuredResolutionMs: number | null;

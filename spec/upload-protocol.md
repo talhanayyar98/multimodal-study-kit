@@ -4,7 +4,7 @@ How `httpSink` (in `@mmstudykit/core`) sends sessions to your server. Any server
 
 The idea: a stream file is a **header** plus numbered **parts**. The browser sends parts whenever it can. At the end it tells the server which parts make up each file, and the server answers with the ones it doesn't have. Lost requests, reloads and retries all resolve themselves that way.
 
-All paths are relative to the `url` given to `httpSink`. `{id}` is the session ID (a random UUID).
+All paths are relative to the `url` given to `httpSink` (and to `timeServer`). `{id}` is the session ID (a random UUID).
 
 ## `POST /sessions/{id}/parts`
 
@@ -56,11 +56,24 @@ Remember the ID and refuse later uploads for it with `410`. A request that was a
 
 Backups and copies are outside this protocol. Cover them in your data management plan.
 
+## `GET /time` (optional)
+
+The server's clock, for studies where several people take part together, each on their own device. Every member's session compares its clock with this one while recording, which puts the whole group on one timeline afterwards. Only needed if the study uses `timeServer({ url })`.
+
+```json
+{ "t": 1765300000123.456 }
+```
+
+- `t` is milliseconds, ideally from a monotonic clock in Unix time, such as `performance.timeOrigin + performance.now()` in Node. It must never jump while a study runs. A restart that loses a few milliseconds is fine.
+- Answer quickly and with `Cache-Control: no-store`. The answer's travel time limits the accuracy.
+- Every member of a group must ask the same server.
+
 ## Errors
 
 | Status                               | What the client does                                             |
 | ------------------------------------ | ---------------------------------------------------------------- |
 | `409` on a final manifest            | sends the missing parts, then repeats the request                |
+| any error on `GET /time`             | skips this round of comparisons, and tries again in the next one |
 | `408`, `425`, `429`, `5xx`, no reply | retries with growing delays                                      |
 | anything else                        | gives up and reports it; the data stays in the browser for later |
 

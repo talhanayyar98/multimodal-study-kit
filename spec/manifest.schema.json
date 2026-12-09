@@ -110,6 +110,22 @@
         }
       }
     },
+    "group": {
+      "description": "Present when the participant took part as a member of a group, each member on their own device with their own session. Readers put the members' sessions on one timeline.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": {
+          "description": "Researcher-provided group identifier, the same for every member.",
+          "$ref": "#/$defs/identifier"
+        },
+        "role": {
+          "description": "This member's role, if the study gives roles (such as driver and navigator).",
+          "$ref": "#/$defs/identifier"
+        }
+      }
+    },
     "clock": {
       "type": "object",
       "additionalProperties": false,
@@ -158,6 +174,24 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/clockDiscontinuity"
+          }
+        },
+        "reference": {
+          "description": "The clock this session compared itself with, so that several sessions can be put on one timeline. The comparisons are the rows of the clock.sync stream.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "intervalMs"],
+          "properties": {
+            "name": {
+              "description": "What kind of clock, such as time-server (GET /time on the researcher's server).",
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,63}$"
+            },
+            "intervalMs": {
+              "description": "Time between rounds of comparisons while recording.",
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
           }
         }
       }

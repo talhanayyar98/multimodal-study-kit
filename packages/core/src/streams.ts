@@ -61,7 +61,7 @@ const SNAKE = /^[a-z][a-z0-9_]*$/;
 const STREAM_NAME = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
 
 /** Stream and sensor ids owned by core. */
-export const RESERVED_SENSOR_IDS: ReadonlySet<string> = new Set(['session', 'task']);
+export const RESERVED_SENSOR_IDS: ReadonlySet<string> = new Set(['session', 'task', 'clock']);
 
 /** Validate a sensor's stream declaration and add the `t` column. Throws on authoring mistakes. */
 export function resolveStream(sensorId: string, spec: StreamSpec): ResolvedStream {
