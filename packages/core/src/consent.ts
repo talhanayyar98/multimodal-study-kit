@@ -72,7 +72,7 @@ const ENGLISH = {
   optional: 'Optional',
   and: '; and ',
   group:
-    'You take part together with others, each on your own device. Your recording is put on one timeline with theirs, so that we can see what happened at the same moment. They don’t see your data. If you leave the study, only your own data is deleted.',
+    'You take part together with others, each on your own device. Your recording is put on one timeline with theirs, so that we can see what happened at the same moment. If you leave the study, only your own data is deleted.',
 };
 const FINNISH = {
   record: 'Tallennamme',
@@ -80,7 +80,7 @@ const FINNISH = {
   optional: 'Valinnainen',
   and: ' ja ',
   group:
-    'Osallistut yhdessä muiden kanssa, kukin omalla laitteellaan. Tallenteesi sijoitetaan samalle aikajanalle heidän tallenteidensa kanssa, jotta näemme, mitä tapahtui samalla hetkellä. He eivät näe tietojasi. Jos lopetat tutkimuksen, vain omat tietosi poistetaan.',
+    'Osallistut yhdessä muiden kanssa, kukin omalla laitteellaan. Tallenteesi sijoitetaan samalle aikajanalle heidän tallenteidensa kanssa, jotta näemme, mitä tapahtui samalla hetkellä. Jos lopetat tutkimuksen, vain omat tietosi poistetaan.',
 };
 
 function disclosureText(d: SensorDisclosure, words: typeof ENGLISH): string {

@@ -83,7 +83,7 @@ g.epochs("probe", (-30_000, 0), "keyboard.keystrokes", of="P1")
 
 How well the members line up depends on what their sessions compared their clocks with:
 
-- With `timeServer` in the study, to within about a millisecond on
+- With `timeServer` in the study ([guide](../../docs/groups.md)), to within about a millisecond on
   a good network. `g.clock` says how well, per member: `rtt_ms` is how long the comparisons took,
   and the alignment is wrong by at most about half of that.
 - Without it, by each device's wall clock. That can be tens of milliseconds off, or more, and

@@ -15,6 +15,8 @@ export interface Lane {
   values: Float64Array | null;
   /** Values further apart aren't connected. Infinity: a value holds until the next one. */
   maxGapMs: number;
+  /** In a group: whose row this is. */
+  member?: string;
 }
 
 const STEPS = [

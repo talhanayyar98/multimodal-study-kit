@@ -52,15 +52,23 @@ export function useView(durationMs: number): View {
   };
 }
 
+/** A row of task events. In a group, there's one per member. */
+export interface Events {
+  id: string;
+  label: string;
+  markers: Marker[];
+  member?: string;
+}
+
 interface TimelineProps {
   view: View;
   lanes: Lane[];
   gaps: Gap[];
-  markers: Marker[];
+  events: Events[];
   remove: (lane: Lane) => void;
 }
 
-export function Timeline({ view, lanes, gaps, markers, remove }: TimelineProps): ReactNode {
+export function Timeline({ view, lanes, gaps, events, remove }: TimelineProps): ReactNode {
   const { start, span, moment, durationMs, target } = view;
   const scroller = useRef<HTMLDivElement>(null);
   const [dragged, setDragged] = useState<number | null>(null);
@@ -130,8 +138,19 @@ export function Timeline({ view, lanes, gaps, markers, remove }: TimelineProps):
       <i className="cursor" style={{ left: left(moment) }} />
     </>
   );
-  const marker = markers.findLast((m) => m.t <= moment);
-  const during = gaps.filter((g) => g.start <= moment && moment < g.end).map((g) => g.what);
+  const marker = events
+    .flatMap((e) =>
+      e.markers.map((m) => ({ ...m, name: e.member ? `${e.member}’s ${m.name}` : m.name })),
+    )
+    .filter((m) => m.t <= moment)
+    .reduce<Marker | undefined>((last, m) => (!last || m.t >= last.t ? m : last), undefined);
+  const during = [
+    ...new Set(
+      gaps
+        .filter((g) => g.start <= moment && moment < g.end)
+        .map((g) => (g.member ? `${g.member}: ${g.what}` : g.what)),
+    ),
+  ];
   const tick = roundStep(span / 6);
   const ticks = Array.from(
     { length: Math.floor((start + span) / tick) - Math.ceil(start / tick) + 1 },
@@ -190,18 +209,20 @@ export function Timeline({ view, lanes, gaps, markers, remove }: TimelineProps):
       >
         <div style={{ width: `${(durationMs / span) * 100}%` }}>
           <div className="window">
-            {markers.length > 0 && (
-              <div className="lane">
-                <SensorIcon sensorId="task" />
-                <strong>Events in the task</strong>
-                <span>{markers.length.toLocaleString('en')}</span>
-                <div className="plot events" {...pointer}>
-                  <Bands gaps={gaps} start={start} span={span} />
-                  <Markers markers={markers} start={start} span={span} />
-                  {over}
+            {events
+              .filter((e) => e.markers.length > 0)
+              .map((e) => (
+                <div className="lane" key={e.id}>
+                  <SensorIcon sensorId="task" />
+                  <strong>{e.label}</strong>
+                  <span>{e.markers.length.toLocaleString('en')}</span>
+                  <div className="plot events" {...pointer}>
+                    <Bands gaps={gaps} start={start} span={span} member={e.member} />
+                    <Markers markers={e.markers} start={start} span={span} />
+                    {over}
+                  </div>
                 </div>
-              </div>
-            )}
+              ))}
             {lanes.map((lane) => (
               <div className="lane" key={lane.id} data-sensor={lane.sensor}>
                 <SensorIcon sensorId={lane.sensor} />
@@ -217,7 +238,13 @@ export function Timeline({ view, lanes, gaps, markers, remove }: TimelineProps):
                   ×
                 </button>
                 <div className="plot" {...pointer}>
-                  <Bands gaps={gaps} start={start} span={span} sensor={lane.sensor} />
+                  <Bands
+                    gaps={gaps}
+                    start={start}
+                    span={span}
+                    sensor={lane.sensor}
+                    member={lane.member}
+                  />
                   <Plot lane={lane} start={start} span={span} />
                   {over}
                 </div>
@@ -272,9 +299,16 @@ const Bands = memo(function Bands({
   start,
   span,
   sensor,
-}: Part & { gaps: Gap[]; sensor?: string }) {
+  member,
+}: Part & { gaps: Gap[]; sensor?: string | undefined; member?: string | undefined }) {
   return gaps
-    .filter((g) => g.end > start && g.start < start + span && (!g.sensor || g.sensor === sensor))
+    .filter(
+      (g) =>
+        g.end > start &&
+        g.start < start + span &&
+        (!g.sensor || g.sensor === sensor) &&
+        g.member === member,
+    )
     .map((g, i) => {
       const from = Math.max(start, g.start);
       return (

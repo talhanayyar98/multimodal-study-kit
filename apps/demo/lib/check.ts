@@ -9,6 +9,8 @@ export interface Gap {
   end: number;
   /** Only this sensor is affected. */
   sensor?: string;
+  /** In a group: only this member is affected. */
+  member?: string;
 }
 
 export interface Finding {

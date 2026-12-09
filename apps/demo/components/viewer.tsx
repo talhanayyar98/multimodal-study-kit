@@ -5,6 +5,8 @@ import type { ChangeEvent, ReactNode } from 'react';
 
 import { clock, duration, firstAt } from '../lib/draw';
 import { finished } from '../lib/finished';
+import { findGroups, openGroup } from '../lib/group';
+import type { GroupFound, GroupOpened } from '../lib/group';
 import { loadLane, numberColumns, open } from '../lib/open';
 import type { Opened } from '../lib/open';
 import { droppedFiles, findRecordings, tooLarge } from '../lib/recording';
@@ -23,7 +25,9 @@ const when = (recording: Recording) =>
 /** Opens recordings on this computer. Nothing is uploaded. */
 export function Viewer(): ReactNode {
   const [recordings, setRecordings] = useState<Recording[]>([]);
+  const [groups, setGroups] = useState<GroupFound[]>([]);
   const [opened, setOpened] = useState<Opened | null>(null);
+  const [group, setGroup] = useState<GroupOpened | null>(null);
   const [status, setStatus] = useState(finished.zip ? 'Opening…' : '');
   const [over, setOver] = useState(false);
   const zip = useRef<HTMLInputElement>(null);
@@ -32,8 +36,19 @@ export function Viewer(): ReactNode {
   async function load(files: Files | Promise<Files>): Promise<void> {
     try {
       const found = await findRecordings(await files);
-      if (found[0]) setOpened(await open(found[0]));
+      const together = findGroups(found);
+      // Only one group's members: that's what they want to see.
+      const [only] = together;
+      const present = found.filter((r) => r.manifest.session.status !== 'withdrawn');
+      if (only && together.length === 1 && present.every((r) => only.recordings.includes(r))) {
+        setGroup(await openGroup(only));
+        setOpened(null);
+      } else if (found[0]) {
+        setOpened(await open(found[0]));
+        setGroup(null);
+      }
       setRecordings(found);
+      setGroups(together);
       setStatus('');
     } catch (error) {
       setStatus(error instanceof Error ? error.message : String(error));
@@ -74,16 +89,35 @@ export function Viewer(): ReactNode {
     <>
       <header>
         <Brand />
-        {opened && recordings.length > 1 && (
+        {(opened ?? group) && recordings.length > 1 && (
           <label>
             Recording{' '}
             <select
-              value={recordings.indexOf(opened.recording)}
+              value={
+                group ? `group:${group.id}` : opened ? recordings.indexOf(opened.recording) : ''
+              }
               onChange={(event) => {
-                const next = recordings[Number(event.target.value)];
-                if (next) void open(next).then(setOpened);
+                const { value } = event.target;
+                const together = groups.find((g) => `group:${g.id}` === value);
+                if (together)
+                  void openGroup(together).then((next) => {
+                    setGroup(next);
+                    setOpened(null);
+                  });
+                const next = recordings[Number(value)];
+                if (next)
+                  void open(next).then((one) => {
+                    setOpened(one);
+                    setGroup(null);
+                  });
               }}
             >
+              {groups.map((g) => (
+                <option key={g.id} value={`group:${g.id}`}>
+                  Group {g.id}:{' '}
+                  {g.recordings.map((r) => r.manifest.session.participantId).join(', ')}
+                </option>
+              ))}
               {recordings.map((r, i) => (
                 <option key={r.manifest.session.id} value={i}>
                   {r.manifest.session.participantId}, {when(r)}
@@ -94,8 +128,9 @@ export function Viewer(): ReactNode {
         )}
       </header>
       {opened && <Details key={opened.recording.manifest.session.id} {...opened} />}
+      {group && <GroupDetails key={group.id} {...group} />}
       <section className={over ? 'drop over' : 'drop'}>
-        {opened ? <h2>Open another recording</h2> : <h1>Look at a recording</h1>}
+        {opened || group ? <h2>Open another recording</h2> : <h1>Look at a recording</h1>}
         <p>Drop it anywhere on this page: the zip file, its folder, or a folder with many.</p>
         <p>
           <button type="button" className="call" onClick={() => zip.current?.click()}>
@@ -196,7 +231,7 @@ function Details({ recording, gaps, findings, markers, lanes: usual }: Opened): 
                 view={view}
                 lanes={lanes}
                 gaps={gaps}
-                markers={markers}
+                events={[{ id: 'task', label: 'Events in the task', markers }]}
                 remove={(lane) => {
                   setLanes(lanes.filter((l) => l !== lane));
                 }}
@@ -270,6 +305,102 @@ function Details({ recording, gaps, findings, markers, lanes: usual }: Opened): 
       )}
     </>
   );
+}
+
+/** Everyone in a group, on one timeline. */
+function GroupDetails(props: GroupOpened): ReactNode {
+  const { id, manifest, members, left, durationMs, by, gaps, events } = props;
+  const view = useView(Math.max(1, durationMs));
+  const [lanes, setLanes] = useState(props.lanes);
+  const top = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    top.current?.focus();
+  }, []);
+  const [first] = members;
+  const who = members
+    .map((m) => (m.role ? `${m.participantId} (${m.role})` : m.participantId))
+    .join(', ');
+
+  return (
+    <>
+      <h1 ref={top} tabIndex={-1}>
+        Group {id}
+      </h1>
+      <dl className="facts">
+        {[
+          ['Study', manifest.study.id],
+          ['Members', who],
+          ...(left.length ? [['Left the study', left.join(', ')]] : []),
+          ['Recorded', first ? when(first.recording) : ''],
+          ['Length', duration(durationMs)],
+        ].map(([name, value]) => (
+          <div key={name}>
+            <dt>{name}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <section className="panel">
+        <h2>Timeline</h2>
+        <p>
+          {by === 'time-server'
+            ? 'Lined up by the clock of the server the data went to: to within about a millisecond.'
+            : 'Lined up by each computer’s own clock, which can be tens of milliseconds off, or more. With timeServer in the study, members line up to within about a millisecond.'}{' '}
+          Time starts when the first member started.
+        </p>
+        <Timeline
+          view={view}
+          lanes={lanes}
+          gaps={gaps}
+          events={events}
+          remove={(lane) => {
+            setLanes(lanes.filter((l) => l !== lane));
+          }}
+        />
+        <p className="quiet">
+          With a mouse, drag across the timeline to zoom in. Scroll sideways to move. To look at one
+          member’s recording, choose it above.
+        </p>
+      </section>
+      <section className="panel">
+        <h2>Analyse it in Python</h2>
+        <Code>{groupPython(props)}</Code>
+      </section>
+    </>
+  );
+}
+
+/** A start for the analysis of a group. */
+function groupPython({ id, members, events }: GroupOpened): string {
+  const quote = JSON.stringify;
+  const sources = members.map((m) => m.recording.source);
+  // Members saved side by side in one folder: open the folder.
+  const parents = new Set(
+    sources.map((s) => (s.includes('/') ? s.slice(0, s.lastIndexOf('/')) : null)),
+  );
+  const [folder] = parents;
+  const where =
+    parents.size === 1 && folder
+      ? `${quote(folder)}, group=${quote(id)}`
+      : `[${sources.map((s) => quote(s)).join(', ')}]`;
+  const has = (stream: string) =>
+    members.some((m) =>
+      m.recording.manifest.streams.some((s) => s.name === stream && s.stats.count),
+    );
+  const stream = ['face.headpose', 'pointer.move'].find(has);
+  const marker = events.flatMap((e) => e.markers).at(-1)?.name;
+  return [
+    'from mmstudykit import load_group',
+    '',
+    `group = load_group(${where})`,
+    'group.clock  # how well the members line up',
+    stream && `group.align(${quote(stream)}, rate_hz=10)  # everyone on one grid`,
+    stream &&
+      marker &&
+      `group.epochs(${quote(marker)}, (-3000, 3000), ${quote(stream)})  # everyone, around each one`,
+  ]
+    .filter((line) => line !== undefined)
+    .join('\n');
 }
 
 /** Longer streams are shown in parts. */

@@ -401,6 +401,55 @@ describe.each(engines)('demo study ($name)', ({ type, camera, launch }) => {
     expect(problems).toEqual([]);
   });
 
+  it('lines up a group whose members each take part on their own device', async () => {
+    await open('/study/?pid=G1&group=pair-1&role=driver');
+    await toTask();
+    const first = page;
+    await open('/study/?pid=G2&group=pair-1');
+    await toTask();
+    await answer();
+    await title('Thank you for taking part').waitFor();
+    page = first;
+    await answer();
+    await title('Thank you for taking part').waitFor();
+
+    const manifests = Object.entries(received())
+      .filter(([path]) => path.endsWith('manifest.json'))
+      .map(
+        ([, text]) =>
+          JSON.parse(text) as {
+            group: unknown;
+            clock: { reference?: { name: string } };
+            streams: { name: string; stats: { count: number } }[];
+          },
+      );
+    expect(manifests.map((m) => m.group)).toEqual(
+      expect.arrayContaining([{ id: 'pair-1', role: 'driver' }, { id: 'pair-1' }]),
+    );
+    for (const manifest of manifests) {
+      expect(schemaErrors(manifest)).toBe('');
+      expect(manifest.clock.reference?.name).toBe('time-server');
+      const sync = manifest.streams.find((s) => s.name === 'clock.sync');
+      expect(sync?.stats.count).toBeGreaterThanOrEqual(8);
+    }
+
+    // The researcher opens the folder the server saved them in.
+    await open('/view/');
+    await page.locator('input[webkitdirectory]').setInputFiles(dataDir);
+    await title('Group pair-1').waitFor();
+    await page.getByText('G1 (driver), G2').waitFor();
+    await page.getByText('Lined up by the clock of the server').waitFor();
+    for (const who of ['G1', 'G2'])
+      await page.getByText(`${who} · Events in the task`, { exact: true }).waitFor();
+    await page.getByText('from mmstudykit import load_group').waitFor();
+    await accessible(page);
+    // The group comes first, then each member's own recording.
+    await page.getByRole('combobox', { name: 'Recording' }).selectOption({ index: 2 });
+    await title('G2').waitFor();
+    expect(escaped).toEqual([]);
+    expect(problems).toEqual([]);
+  });
+
   it('keeps the answers while the server can’t be reached, and sends them later', async () => {
     await open('/study/?pid=offline');
     await toTask();
