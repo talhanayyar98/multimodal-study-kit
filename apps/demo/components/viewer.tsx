@@ -11,6 +11,7 @@ import { loadLane, numberColumns, open } from '../lib/open';
 import type { Opened } from '../lib/open';
 import { droppedFiles, findRecordings, tooLarge } from '../lib/recording';
 import type { Files, Recording } from '../lib/recording';
+import { BASE_PATH, COLAB } from '../lib/site';
 import { Brand } from './brand';
 import { Code } from './code';
 import { Timeline, useView } from './timeline';
@@ -21,6 +22,23 @@ const when = (recording: Recording) =>
     timeStyle: 'short',
     hourCycle: 'h23',
   });
+
+/** Recordings that come with the site (examples/data in the repository), by what `?example=` says. */
+const EXAMPLES: Record<string, string[]> = {
+  reading: ['reading.zip'],
+  'pair-1': ['pair-1/P02.zip', 'pair-1/P03.zip'],
+};
+
+async function example(name: string): Promise<Files> {
+  const files = await Promise.all(
+    (EXAMPLES[name] ?? []).map(async (path) => {
+      const response = await fetch(`${BASE_PATH}/examples/${path}`);
+      if (!response.ok) throw new Error(`The example didn’t load (${String(response.status)}).`);
+      return [path, await response.blob()] as const;
+    }),
+  );
+  return new Map(files);
+}
 
 /** Opens recordings on this computer. Nothing is uploaded. */
 export function Viewer(): ReactNode {
@@ -63,9 +81,20 @@ export function Viewer(): ReactNode {
     void load(new Map(files.map((f) => [f.webkitRelativePath || f.name, f])));
   };
 
+  const openExample = (name: string) => {
+    setStatus('Opening…');
+    void load(example(name));
+  };
+
   useEffect(() => {
     const { zip: latest } = finished;
+    const named = new URLSearchParams(location.search).get('example');
     if (latest) void Promise.resolve(new Map([[latest.name, latest]])).then(load);
+    else if (named && named in EXAMPLES)
+      void Promise.resolve(named).then((name) => {
+        setStatus('Opening…');
+        return load(example(name));
+      });
   }, []);
 
   // The whole page takes drops: next to the box, the browser would leave the page for the file.
@@ -142,11 +171,32 @@ export function Viewer(): ReactNode {
         </p>
         <p className="quiet">
           It’s read on this computer and isn’t uploaded.{' '}
-          {!opened && (
+          {!opened && !group && (
             <>
               No recording yet? <Link href="/study/?pid=demo">Try the example study</Link>.
             </>
           )}
+        </p>
+        <p className="examples">
+          Or look at an example:{' '}
+          <button
+            type="button"
+            onClick={() => {
+              openExample('reading');
+            }}
+          >
+            one person
+          </button>{' '}
+          or{' '}
+          <button
+            type="button"
+            onClick={() => {
+              openExample('pair-1');
+            }}
+          >
+            two people at once
+          </button>
+          .
         </p>
         <input ref={zip} type="file" accept=".zip" multiple hidden onChange={chosen} />
         <input ref={folder} type="file" webkitdirectory="" hidden onChange={chosen} />
@@ -300,6 +350,7 @@ function Details({ recording, gaps, findings, markers, lanes: usual }: Opened): 
           <section className="panel">
             <h2>Analyse it in Python</h2>
             <Code>{python(recording, markers.at(-1)?.name)}</Code>
+            <Colab />
           </section>
         </>
       )}
@@ -365,6 +416,7 @@ function GroupDetails(props: GroupOpened): ReactNode {
       <section className="panel">
         <h2>Analyse it in Python</h2>
         <Code>{groupPython(props)}</Code>
+        <Colab />
       </section>
     </>
   );
@@ -502,6 +554,15 @@ function words(value: unknown): string {
   return Object.entries(value)
     .map(([key, v]) => `${key}: ${plain(v)}`)
     .join(', ');
+}
+
+function Colab(): ReactNode {
+  return (
+    <p className="quiet">
+      No Python on this computer? <a href={COLAB}>Open the notebook in Colab</a>, and give it the
+      zip files there.
+    </p>
+  );
 }
 
 /** A start for the analysis, with names from this recording. */

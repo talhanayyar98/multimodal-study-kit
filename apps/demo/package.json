@@ -11,8 +11,9 @@
     "build": "pnpm run assets && next build && node scripts/csp.mjs",
     "typecheck": "next typegen && tsc -p tsconfig.json",
     "test": "vitest run",
-    "clean": "rm -rf .next out public/mmstudykit-face",
-    "gif": "pnpm run build && node scripts/gif.mjs"
+    "clean": "rm -rf .next out public/mmstudykit-face public/examples",
+    "gif": "pnpm run build && node scripts/gif.mjs",
+    "examples": "node scripts/examples.mjs"
   },
   "dependencies": {
     "@fontsource-variable/atkinson-hyperlegible-next": "catalog:",

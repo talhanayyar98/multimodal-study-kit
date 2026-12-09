@@ -18,6 +18,7 @@ next-env.d.ts
 docs/api/
 docs/.vitepress/cache/
 apps/demo/public/mmstudykit-face/
+apps/demo/public/examples/
 
 # Test artifacts
 packages/face/spike/public/
