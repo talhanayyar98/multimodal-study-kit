@@ -226,6 +226,20 @@ describe('<Study>', () => {
     await expect.element(heading('Test study')).toBeVisible();
   });
 
+  it('tells members of a group what that means, in the text they agree to', async () => {
+    const { sink, result } = recordingSink();
+    show(
+      { sensors: [fakeCamera()], sinks: [sink], group: { id: 'pair-01', role: 'driver' } },
+      { cameraCheck: false },
+    );
+    await expect.element(page.getByText(/only your own data is deleted/)).toBeVisible();
+    await accessible();
+    await agree();
+    await button('Done').click();
+    const { manifest } = await result;
+    expect(manifest.group).toEqual({ id: 'pair-01', role: 'driver' });
+  });
+
   it('says which sensor the study needs', async () => {
     show(
       { sensors: [fakeCamera()] },

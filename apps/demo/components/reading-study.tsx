@@ -1,6 +1,6 @@
 'use client';
-import { httpSink } from '@mmstudykit/core';
-import type { SessionConfig } from '@mmstudykit/core';
+import { httpSink, isValidId, timeServer } from '@mmstudykit/core';
+import type { GroupInfo, SessionConfig } from '@mmstudykit/core';
 import { face } from '@mmstudykit/face';
 import { Study } from '@mmstudykit/react';
 import type { Probe } from '@mmstudykit/react';
@@ -18,10 +18,25 @@ import { ReadingTask } from './reading-task';
 /** Set it when building to upload sessions, e.g. to apps/receiver. Without it, nothing is sent. */
 const uploadUrl = process.env.NEXT_PUBLIC_UPLOAD_URL;
 
+/**
+ * `?group=pair-1&role=driver`: take part as a member of a group. Each member opens the study on
+ * their own device. With an upload server, its clock lines the members up.
+ */
+function groupFromAddress(): GroupInfo | null {
+  const params = new URLSearchParams(location.search);
+  const id = params.get('group');
+  const role = params.get('role');
+  if (!id || !isValidId(id)) return null;
+  return role && isValidId(role) ? { id, role } : { id };
+}
+
 function config(participantId: string): SessionConfig {
+  const group = groupFromAddress();
   return {
     studyId: 'reading-demo',
     participantId,
+    ...(group && { group }),
+    ...(group && uploadUrl && { referenceClock: timeServer({ url: uploadUrl }) }),
     sensors: [page(), pointer(), keyboard(), face({ fps: 15 })],
     sinks: [recapSink, ...(uploadUrl ? [httpSink({ url: uploadUrl })] : [])],
   };

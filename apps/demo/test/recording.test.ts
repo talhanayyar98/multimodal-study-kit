@@ -7,6 +7,7 @@ import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 
 import { barPath, clock, duration, linePath } from '../lib/draw';
+import { findGroups, openGroup } from '../lib/group';
 import type { Lane } from '../lib/draw';
 import { open, valueAt } from '../lib/open';
 import { findRecordings } from '../lib/recording';
@@ -237,6 +238,94 @@ describe('what to check', () => {
       'Didn’t start: camera (NotReadableError)',
       'Some data in own.x was rejected: too big',
     ]);
+  });
+});
+
+describe('groups', () => {
+  /** The server's clock reads `offset` more than this member's session clock: B started 2 s later. */
+  const OFFSET = { A: 1_000_000, B: 1_002_000, C: 1_000_500 };
+  /** Everyone hears a beep when the server's clock reads 1,005,000. */
+  const BEEP = 1_005_000;
+
+  function member(
+    who: keyof typeof OFFSET,
+    options: { sync?: boolean; wallError?: number; left?: boolean } = {},
+  ): Files {
+    const offset = OFFSET[who];
+    const sync = options.sync ?? true;
+    const files = session(
+      {
+        'task.markers': {
+          columns: ['t', 'name', 'source', 'data'],
+          rows: [[BEEP - offset, 'beep', 'api', null]],
+        },
+        ...(sync && {
+          // Quick answers are right to within half their round trip; the slow one is far off.
+          'clock.sync': {
+            columns: ['t', 'reference', 'rtt'],
+            rows: [
+              [100, 100 + offset + 0.4, 0.8],
+              [200, 200 + offset - 0.2, 0.8],
+              [300, 300 + offset + 40, 90],
+            ],
+          },
+        }),
+      },
+      (m) => {
+        m.session.participantId = who;
+        m.session.id = who;
+        if (options.left) m.session.status = 'withdrawn';
+        m.group = { id: 'pair-1', ...(who === 'A' && { role: 'driver' }) };
+        if (sync) m.clock.reference = { name: 'time-server', intervalMs: 30_000 };
+        m.clock.anchors = [
+          { segment: 0, t: 0, wallClockMs: offset + (options.wallError ?? 0), perfNow: 0 },
+        ];
+      },
+    );
+    return new Map([...files].map(([path, file]) => [path.replace(/^s\//, `${who}/`), file]));
+  }
+
+  async function group(...members: Files[]) {
+    const found = findGroups(await findRecordings(new Map(members.flatMap((m) => [...m]))));
+    expect(found).toHaveLength(1);
+    return openGroup(found[0] ?? { id: '', recordings: [] });
+  }
+
+  it('lines members up by the server’s clock', async () => {
+    const g = await group(member('B'), member('A'));
+    expect(g.id).toBe('pair-1');
+    expect(g.by).toBe('time-server');
+    expect(g.members.map((m) => [m.participantId, m.role])).toEqual([
+      ['A', 'driver'],
+      ['B', null],
+    ]);
+    for (const e of g.events) {
+      expect(e.markers.map((m) => m.name)).toEqual(['beep']);
+      expect(e.markers[0]?.t).toBeCloseTo(BEEP - OFFSET.A, 0);
+    }
+    expect(g.events.map((e) => e.label)).toEqual([
+      'A · Events in the task',
+      'B · Events in the task',
+    ]);
+  });
+
+  it('falls back to each computer’s clock, and says so', async () => {
+    const g = await group(
+      member('A', { sync: false }),
+      member('B', { sync: false, wallError: 30 }),
+    );
+    expect(g.by).toBe('wall-clock');
+    expect(g.events[1]?.markers[0]?.t).toBeCloseTo(BEEP - OFFSET.A + 30, 6);
+  });
+
+  it('needs two members who stayed', async () => {
+    const recordings = await findRecordings(
+      new Map([...member('A'), ...member('B', { left: true })]),
+    );
+    expect(findGroups(recordings)).toEqual([]);
+    const g = await group(member('A'), member('B', { left: true }), member('C'));
+    expect(g.members.map((m) => m.participantId)).toEqual(['A', 'C']);
+    expect(g.left).toEqual(['B']);
   });
 });
 

@@ -14,11 +14,13 @@ By default nothing is sent anywhere. To upload sessions to [the receiver](../rec
 NEXT_PUBLIC_UPLOAD_URL=https://data.example.org pnpm --filter @mmstudykit/demo build
 ```
 
+Add `?group=pair-1` (and `&role=…`) to take part as a member of a group, each member in their own browser. With an upload server, its clock lines the members up. [Try it](../../docs/groups.md#look-at-it).
+
 Start with [`components/reading-study.tsx`](components/reading-study.tsx) (the study) and [`components/reading-task.tsx`](components/reading-task.tsx) (the task and its markers).
 
 ## Researcher view
 
-`/view/` opens recordings: a zip, its folder, or a folder with every participant. It lists what to check before you use the data, such as pauses, time in other tabs, or no face in front of the camera. Below, every stream is on one timeline, with the data as a table. Nothing is uploaded.
+`/view/` opens recordings: a zip, its folder, or a folder with every participant. Members of a group are shown together, on one timeline. It lists what to check before you use the data, such as pauses, time in other tabs, or no face in front of the camera. Below, every stream is on one timeline, with the data as a table. Nothing is uploaded.
 
 The code is in [`components/viewer.tsx`](components/viewer.tsx), and [`lib/check.ts`](lib/check.ts) decides what is worth checking.
 

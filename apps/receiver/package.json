@@ -26,6 +26,8 @@
     "@mmstudykit/core": "workspace:*",
     "@types/express": "catalog:",
     "@types/node": "catalog:",
+    "esbuild": "catalog:",
+    "playwright": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"

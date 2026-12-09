@@ -5,6 +5,7 @@ Record behavior in browser-based research studies: webcam face features, pointer
 - **Private by design.** Pictures from the camera are analysed on the participant’s device and never stored or sent. What was typed isn’t recorded. Nothing contacts a server you didn’t set up.
 - **Consent included.** Participants choose each sensor, and can pause or leave at any time. Leaving deletes their data.
 - **Participants’ own words, on the same clock.** Ask short questions during the task, such as “How do you feel right now?”, on a schedule or when something happens. [Self-reports](docs/react.md#self-reports-during-the-task)
+- **Groups.** People who work together, each on their own device, on one timeline to within about a millisecond. For pair programming, group work, tutoring. [Groups](docs/groups.md)
 - **Measured timing.** [See how precise it is](docs/benchmarks.md), and what it costs your page.
 - **In English and Finnish**, from the consent page to the last screen. [Languages](docs/react.md#languages)
 

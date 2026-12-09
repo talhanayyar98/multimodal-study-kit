@@ -5,7 +5,7 @@ import type { Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { createSession, httpSink, MemoryStore } from '@mmstudykit/core';
+import { createSession, httpSink, MemoryStore, timeServer } from '@mmstudykit/core';
 import type { Session, SessionManifest, Sink } from '@mmstudykit/core';
 import express from 'express';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -194,6 +194,65 @@ describe('receiver + httpSink', () => {
     expect(ok.headers.get('access-control-allow-origin')).toBe('https://study.example');
     const other = await preflight('https://evil.example');
     expect(other.headers.get('access-control-allow-origin')).toBeNull();
+  });
+
+  it('is the clock that puts a group on one timeline', async () => {
+    await serve({ token: 'secret' });
+    const headers = { authorization: 'Bearer secret' };
+    const members = await Promise.all(
+      ['driver', 'navigator'].map(async (role, i) => {
+        const session = await createSession({
+          studyId: 'pairs',
+          participantId: `P${i + 1}`,
+          group: { id: 'pair-01', role },
+          referenceClock: timeServer({ url, headers }),
+          sinks: [httpSink({ url, headers })],
+          storage: new MemoryStore(),
+        });
+        await session.consent({ textVersion: 'v1', granted: [] });
+        await session.start();
+        return session;
+      }),
+    );
+    // The first burst: 8 comparisons each.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    for (const session of members) await session.end();
+
+    for (const [i, session] of members.entries()) {
+      const manifest = manifestOf(session.id);
+      expect(schemaErrors(manifest)).toBe('');
+      expect(manifest.group).toEqual({ id: 'pair-01', role: i ? 'navigator' : 'driver' });
+      expect(manifest.clock.reference).toEqual({ name: 'time-server', intervalMs: 30_000 });
+      const rows = read(`session_${session.id}`, 'streams', 'clock.sync.csv')
+        .trim()
+        .split('\n')
+        .slice(1)
+        .map((r) => r.split(',').map(Number));
+      expect(rows.length).toBeGreaterThanOrEqual(8);
+      // Server and sessions share this process's clock, so the truth is known: the server's
+      // time at session time t is the page's time origin plus t.
+      const [segment] = manifest.clock.segments;
+      const truth = (segment?.timeOrigin ?? 0) + (segment?.perfNow ?? 0);
+      for (const [t = 0, reference = 0, rtt = 0] of rows) {
+        expect(Math.abs(reference - t - truth)).toBeLessThanOrEqual(rtt / 2 + 0.002);
+      }
+    }
+
+    const out = process.env.MMSK_ROUNDTRIP_DIR;
+    if (out) {
+      for (const [i, session] of members.entries())
+        await cp(join(dataDir, `session_${session.id}`), join(out, `group-${i}`), {
+          recursive: true,
+        });
+    }
+
+    expect((await fetch(`${url}/time`)).status).toBe(401);
+    const res = await fetch(`${url}/time`, { headers });
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(((await res.json()) as { t: number }).t).toBeCloseTo(
+      performance.timeOrigin + performance.now(),
+      -2,
+    );
   });
 
   it('refuses unsafe names, other sessions’ manifests and oversized sessions', async () => {

@@ -16,6 +16,7 @@ session_<sessionId>/              the zip (session_<sessionId>.zip) contains thi
   streams/
     session.events.jsonl      always present: start, segments, pauses, discontinuities, sensor errors, end
     task.markers.jsonl        always present: mark() / markOnNextFrame() markers
+    clock.sync.csv            with a reference clock: how the session clock relates to it
     <sensor>.<stream>.csv     regular numeric series and flat events
     <sensor>.<stream>.jsonl   irregular events with nested payloads
 ```
@@ -34,6 +35,17 @@ JSONL: empty). A withdrawn session's bundle is the manifest alone, with `streams
 - `stats.intervalMs` (sample streams only) summarizes the intervals between consecutive `t`: `sd` is the sample standard deviation (n − 1), and `p50`/`p95` use linear interpolation (numpy's default).
 - Zip entries all carry the timestamp 1980-01-01 00:00. Zip timestamps are local time, so real ones would reveal the participant's timezone, which the manifest deliberately omits.
 - `schemaVersion` is semver. Readers accept the same major version and ignore unknown fields. Until 1.0.0, minor versions may break compatibility (the changelog will say so).
+
+## Groups
+
+When several people take part together, each on their own device, every member has their own bundle. Their manifests share `group.id`, and may give each member a `group.role`. Nothing else links them: withdrawing deletes only that member's bundle.
+
+Each device's clock runs at its own pace, so `t` of one member isn't `t` of another. Two things relate them:
+
+- `clock.sync` (with a reference clock, usually the researcher's server, see [`GET /time`](upload-protocol.md#get-time-optional)): each row is one comparison. At session time `t`, the reference clock said `reference`, give or take half of `rtt`. Rows come in bursts: when recording starts or comes back, and every `clock.reference.intervalMs` while it runs.
+- `clock.anchors` in every manifest: the device's wall clock at session time `t`. Less accurate, and sometimes much less: wall clocks can be off by seconds and are adjusted while running.
+
+To put a member's `t` on the group's timeline, fit `reference − t` as a straight line in `t`, separately for each clock segment and between `suspend` and `wallclock-jump` discontinuities (the clock may have stood still there). Trust quick rows more: a slow answer may have been slow on the way there or back, and that can't be told apart. The Python package keeps, in each minute, the rows nearly as quick as that minute's quickest, and weighs them by `rtt`. It does this in `load_group`.
 
 ## Markers with a known shape
 

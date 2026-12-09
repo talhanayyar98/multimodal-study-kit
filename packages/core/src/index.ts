@@ -28,6 +28,8 @@ export type { ColumnSpec, ResolvedStream, StreamSpec } from './streams.js';
 export { checkPayload, resolveStream } from './streams.js';
 export type { RecorderOptions } from './recorder.js';
 export type { ClockState, LastSeen, TimeSource } from './clock.js';
+export { timeServer } from './clock-sync.js';
+export type { ClockReading, ReferenceClock, TimeServerOptions } from './clock-sync.js';
 
 export { downloadSink } from './sinks.js';
 export type {
@@ -59,8 +61,10 @@ export type {
   ConsentDecision,
   ConsentRecord,
   EnvironmentInfo,
+  GroupInfo,
   IsoDateTime,
   PrivacyFlags,
+  ReferenceClockInfo,
   SensorInfo,
   SessionInfo,
   SessionManifest,

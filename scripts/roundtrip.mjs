@@ -4,7 +4,8 @@
 //   PYTHON=python pnpm roundtrip
 //
 // 1. core's roundtrip test writes a zip of awkward values + the rows it emitted.
-// 2. the receiver's tests upload a session with httpSink and save the folder the server built.
+// 2. the receiver's tests upload a session with httpSink and save the folder the server built, and
+//    record groups (one in Chromium, Firefox and WebKit) with the times their markers happened.
 // 3. the examples' e2e tests take part in real studies in Chromium and save the downloads.
 // 4. pytest loads every bundle and compares values and dtypes with the manifest.
 import { spawnSync } from 'node:child_process';

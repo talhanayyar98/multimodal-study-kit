@@ -1,6 +1,6 @@
 # PLAN — multimodal-study-kit (working name)
 
-> Status: **M6 done**, 2026-12-05: self-reports during the task, and Finnish. Ready for the first release, which the maintainer starts ([docs/RELEASING.md](docs/RELEASING.md)). From M2, the head-pose sign check and the face-detection e2e still wait for the recorded clip (Q5). See [§11](#11-milestones-refined). Every open question in [§12](#12-open-questions) is decided.
+> Status: **M7 done**, 2026-12-09: groups, several participants on one clock. Ready for the first release, which the maintainer starts ([docs/RELEASING.md](docs/RELEASING.md)). From M2, the head-pose sign check and the face-detection e2e still wait for the recorded clip (Q5). See [§11](#11-milestones-refined). Every open question in [§12](#12-open-questions) is decided.
 > This plan covers architecture, the public API (what a researcher's code looks like), the refined milestones, risks, and the questions that need answers before M1.
 > Everything marked _verified_ was checked against current packages or docs on 2026-11-15 (see [§13 Verification log](#13-verification-log)). Everything else is a design proposal.
 
@@ -740,6 +740,38 @@ Known limitations:
 - No affect grid or slider yet.
 
 ---
+
+### M7 — Groups
+
+Added after M6. Pair programming, group work and tutoring need several people recorded together, each on their own device, on one timeline. Decided with the maintainer on 2026-12-09: each member on their own device (not two people at one camera), and record and align afterwards (no waiting room or live coordination).
+
+- **Core.** `SessionConfig.group` (`id`, optional `role`) goes into the manifest. `referenceClock` with `timeServer({ url })` compares the session clock with the server's, NTP-style: 8 readings when recording starts or comes back (resume, reload, a visible page after being hidden), then 3 every `syncIntervalMs` (30 s). Each reading is a row of the new `clock.sync` stream: `t` midway through the exchange, `reference`, `rtt`. No reading while paused. A failing server gives one warning, and the next round tries again.
+- **Receiver.** `GET /time` answers `performance.timeOrigin + performance.now()`, with `Cache-Control: no-store`. Documented as optional in the upload protocol.
+- **Consent.** `describe().group` (English, Finnish) says what being in a group means. The React consent form shows it, so it's part of the hashed text. It promises only what the kit controls: one timeline, and leaving deletes only your own data.
+- **Python.** `load_group` and `load_groups`. A member's time maps to group time piecewise: one line (offset and drift) per stretch between segment starts and `suspend`/`wallclock-jump` discontinuities. The line is fitted from `clock.sync`: in each minute, the readings with `rtt ≤ 2 × that minute's quickest + 1 ms`, weighted by `1 / (rtt/2 + 0.05)`. Drift is only fitted once the readings span a minute. Without readings, the fit uses the wall-clock anchors. `g.clock` reports every piece, so accuracy can be reported. Group methods mirror `Session`'s, with a `participant` column, and `epochs(of=…)` cuts the same window from everyone.
+- **Researcher view.** Recordings of one group open as one timeline: a row per measure and member, lined up the same way but with one offset per stretch (no drift), and says whether that was the server's clock or wall clocks.
+
+**Status: done (2026-12-09).**
+
+- Core unit tests cover the readings, pauses, failures and validation.
+- The receiver test checks every reading against the truth: server and session share one process.
+- A three-browser test (one member each in Chromium, Firefox, WebKit) triggers markers between two readings of the server's clock. Each marker must land inside its window, in TypeScript and, through the round trip, in Python. Measured locally: within 0.6 ms. The test allows 1.5 ms for the 1 ms rounding of Firefox's and WebKit's clocks.
+- Python unit tests simulate an 80 ppm drift, a reload misjudged by 37 ms, and uneven delays: everything within 1 ms.
+- The demo's end-to-end test has two members take part at once in every engine, then opens the group in the researcher view.
+
+Decisions:
+
+- **No new stream type, no group bundle.** Each member's bundle stands alone, so consent, withdrawal and storage don't change. Grouping is a reader's job.
+- **The reference clock is an interface** (`ReferenceClock.read(stamp, signal)`), so a WebSocket clock or an LSL bridge (§6.6) can come later without a format change.
+- **The schema stays 0.1.0.** It wasn't released, and the new fields are optional.
+- **`clock` is a reserved sensor id.**
+
+Known limitations:
+
+- Two people at one camera aren't supported. That would need several faces per frame and telling them apart.
+- Members aren't matched or started together. That's the task app's job (and a classroom mode later).
+- Accuracy over real networks isn't measured yet, only bounded by `rtt`, which is reported per member.
+- The group consent text in Finnish needs a native speaker's check, like the rest of M6's Finnish.
 
 ## 12. Open questions
 

@@ -21,6 +21,11 @@ export interface ConsentInput {
 export interface SessionDisclosure {
   sensors: SensorDisclosure[];
   /**
+   * When the session belongs to a group: what that means for the participant, in English or
+   * Finnish. Null otherwise. The consent screens show it.
+   */
+  group: string | null;
+  /**
    * Default text generated from the configuration, in English or Finnish. Use it as a starting
    * point inside your ethics-approved consent form; translate or rewrite as needed and record the
    * version you show.
@@ -44,12 +49,20 @@ export function discloseSensor(sensor: Sensor, language?: string): SensorDisclos
   };
 }
 
-export function describeSensors(sensors: readonly Sensor[], language?: string): SessionDisclosure {
+export function describeSensors(
+  sensors: readonly Sensor[],
+  language?: string,
+  inGroup = false,
+): SessionDisclosure {
   const disclosures = sensors.map((s) => discloseSensor(s, language));
   const words = /^fi(-|$)/i.test(language ?? '') ? FINNISH : ENGLISH;
+  const group = inGroup ? words.group : null;
   return {
     sensors: disclosures,
-    text: disclosures.map((d) => disclosureText(d, words)).join('\n\n'),
+    group,
+    text: [...(group ? [group] : []), ...disclosures.map((d) => disclosureText(d, words))].join(
+      '\n\n',
+    ),
   };
 }
 
@@ -58,12 +71,16 @@ const ENGLISH = {
   never: 'We never record',
   optional: 'Optional',
   and: '; and ',
+  group:
+    'You take part together with others, each on your own device. Your recording is put on one timeline with theirs, so that we can see what happened at the same moment. If you leave the study, only your own data is deleted.',
 };
 const FINNISH = {
   record: 'Tallennamme',
   never: 'Emme koskaan tallenna',
   optional: 'Valinnainen',
   and: ' ja ',
+  group:
+    'Osallistut yhdessä muiden kanssa, kukin omalla laitteellaan. Tallenteesi sijoitetaan samalle aikajanalle heidän tallenteidensa kanssa, jotta näemme, mitä tapahtui samalla hetkellä. Jos lopetat tutkimuksen, vain omat tietosi poistetaan.',
 };
 
 function disclosureText(d: SensorDisclosure, words: typeof ENGLISH): string {

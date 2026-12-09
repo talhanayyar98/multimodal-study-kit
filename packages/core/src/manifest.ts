@@ -29,6 +29,8 @@ export interface SessionManifest {
   toolkit: ToolkitInfo;
   study: StudyInfo;
   session: SessionInfo;
+  /** Present when the participant took part as a member of a group. */
+  group?: GroupInfo;
   clock: ClockInfo;
   consent: ConsentRecord;
   environment: EnvironmentInfo;
@@ -65,6 +67,17 @@ export interface SessionInfo {
   pauses: { startT: SessionMs; endT: SessionMs | null }[];
 }
 
+/**
+ * A group of participants who take part together, each on their own device, such as a pair in a
+ * pair-programming study. Every member has their own session; readers put them on one timeline.
+ */
+export interface GroupInfo {
+  /** Researcher-provided group identifier, the same for every member. */
+  id: string;
+  /** This member's role, if the study gives roles (such as `driver` and `navigator`). */
+  role?: string;
+}
+
 export interface ClockInfo {
   timebase: 'session';
   unit: 'ms';
@@ -74,6 +87,18 @@ export interface ClockInfo {
   segments: ClockSegment[];
   anchors: ClockAnchor[];
   discontinuities: ClockDiscontinuity[];
+  /**
+   * The clock this session compared itself with, so that several sessions can be put on one
+   * timeline. The comparisons are the rows of the `clock.sync` stream.
+   */
+  reference?: ReferenceClockInfo;
+}
+
+export interface ReferenceClockInfo {
+  /** What kind of clock, such as `time-server` (`GET /time` on the researcher's server). */
+  name: string;
+  /** Time between rounds of comparisons while recording, in ms. */
+  intervalMs: number;
 }
 
 export interface ClockSegment {

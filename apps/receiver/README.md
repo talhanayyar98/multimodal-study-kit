@@ -33,6 +33,8 @@ httpSink({
 
 Participants can see the token in the page. It keeps strangers out, but it isn't a secret. See the [security notes](../../spec/upload-protocol.md#security-notes-for-implementers).
 
+It is also the clock for [groups](../../docs/groups.md): `timeServer({ url })` with the same address.
+
 ## Use it in your own Express app
 
 ```ts

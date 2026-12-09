@@ -17,7 +17,7 @@ from typing import Any
 import pandas as pd
 import pytest
 
-from mmstudykit import load_session
+from mmstudykit import load_groups, load_session
 
 ROUNDTRIP_DIR = os.environ.get("MMSK_ROUNDTRIP_DIR")
 REQUIRED = os.environ.get("MMSK_REQUIRE_ROUNDTRIP") == "1"
@@ -86,3 +86,44 @@ def test_values_match_what_typescript_emitted(path: Path) -> None:
                     assert abs(got - want) <= tol, (name, i, key, got, want)
                 else:
                     assert got == want, (name, i, key, got, want)
+
+
+def test_a_group_recorded_in_typescript_lines_up() -> None:
+    """The receiver's tests record a pair whose clocks and server share one process.
+
+    So the truth is known: the server's clock at session time 0 is the page's time origin plus
+    the performance.now() at which the session started.
+    """
+    assert ROUNDTRIP_DIR
+    groups = load_groups(Path(ROUNDTRIP_DIR))
+    assert "pair-01" in groups, f"no group in {ROUNDTRIP_DIR}"
+    with groups["pair-01"] as g:
+        assert set(g.roles.values()) == {"driver", "navigator"}
+        clock = g.clock
+        assert set(clock["source"]) == {"time-server"}
+        for participant, session in g.members.items():
+            segment = session.manifest["clock"]["segments"][0]
+            truth = segment["timeOrigin"] + segment["perfNow"]
+            fitted = clock[clock["participant"] == participant].iloc[0]
+            assert abs(fitted["offset_ms"] - truth) < 1, (participant, fitted["offset_ms"] - truth)
+            assert fitted["rtt_ms"] < 50
+
+
+def test_a_group_across_three_browsers_lands_every_marker_where_it_happened() -> None:
+    """The receiver's tests run a member in Chromium, Firefox and WebKit, and trigger markers.
+
+    They read the server's clock just before and just after each one, so its true moment is known
+    to lie in between. Firefox and WebKit round their clock to 1 ms, hence the margin.
+    """
+    assert ROUNDTRIP_DIR
+    root = Path(ROUNDTRIP_DIR)
+    ticks = json.loads((root / "trio.ticks.json").read_text("utf-8"))
+    with load_groups(root)["trio"] as g:
+        assert sorted(g.members) == ["chromium", "firefox", "webkit"]
+        markers = g.marker_table("tick")
+        assert len(markers) == len(ticks)
+        windows = {(k["participant"], k["i"]): (k["before"], k["after"]) for k in ticks}
+        for t, row in zip(markers.index, markers.itertuples(), strict=True):
+            before, after = windows[(row.participant, row.i)]
+            at = t + g.start_ms
+            assert before - 1.5 <= at <= after + 1.5, (row.participant, row.i, at - before, after - at)
