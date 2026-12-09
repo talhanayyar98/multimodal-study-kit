@@ -45,7 +45,7 @@ Each device's clock runs at its own pace, so `t` of one member isn't `t` of anot
 - `clock.sync` (with a reference clock, usually the researcher's server, see [`GET /time`](upload-protocol.md#get-time-optional)): each row is one comparison. At session time `t`, the reference clock said `reference`, give or take half of `rtt`. Rows come in bursts: when recording starts or comes back, and every `clock.reference.intervalMs` while it runs.
 - `clock.anchors` in every manifest: the device's wall clock at session time `t`. Less accurate, and sometimes much less: wall clocks can be off by seconds and are adjusted while running.
 
-To put a member's `t` on the group's timeline, fit `reference − t` as a straight line in `t`, separately for each clock segment and between `suspend` discontinuities (the clock may have stood still there). Fit only the rows with the smallest `rtt`: a slow answer may have been slow either way. The Python package does this in `load_group`.
+To put a member's `t` on the group's timeline, fit `reference − t` as a straight line in `t`, separately for each clock segment and between `suspend` and `wallclock-jump` discontinuities (the clock may have stood still there). Trust quick rows more: a slow answer may have been slow on the way there or back, and that can't be told apart. The Python package keeps, in each minute, the rows nearly as quick as that minute's quickest, and weighs them by `rtt`. It does this in `load_group`.
 
 ## Markers with a known shape
 

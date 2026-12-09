@@ -238,6 +238,14 @@ describe('receiver + httpSink', () => {
       }
     }
 
+    const out = process.env.MMSK_ROUNDTRIP_DIR;
+    if (out) {
+      for (const [i, session] of members.entries())
+        await cp(join(dataDir, `session_${session.id}`), join(out, `group-${i}`), {
+          recursive: true,
+        });
+    }
+
     expect((await fetch(`${url}/time`)).status).toBe(401);
     const res = await fetch(`${url}/time`, { headers });
     expect(res.headers.get('cache-control')).toBe('no-store');

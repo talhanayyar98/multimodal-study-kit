@@ -62,6 +62,33 @@ s.marker_table("probe")                                    # one row per probe, 
 s.epochs("probe", (-30_000, 0), "keyboard.keystrokes")     # the 30 s before each one appeared
 ```
 
+## Groups
+
+When several people take part together, each on their own device, every member has their own
+session. `load_group` puts them on one timeline, in ms from when the first member started:
+
+```python
+from mmstudykit import load_group
+
+g = load_group("sessions/", group="pair-07")       # a folder of bundles, or a list of them
+g.members                                          # participant ID → Session
+g.stream("keyboard.keystrokes")                    # everyone's rows, with a participant column
+g.align("face.headpose", rate_hz=30)               # one grid, one row per member and moment
+g.epochs("probe", (-30_000, 0), "keyboard.keystrokes", of="P1")
+# what everyone did in the 30 s before P1 reported how they felt
+```
+
+`load_groups("sessions/")` gives every group in a folder. A member who withdrew is listed in
+`g.withdrawn`, with nothing to analyse.
+
+How well the members line up depends on what their sessions compared their clocks with:
+
+- With `timeServer` in the study, to within about a millisecond on
+  a good network. `g.clock` says how well, per member: `rtt_ms` is how long the comparisons took,
+  and the alignment is wrong by at most about half of that.
+- Without it, by each device's wall clock. That can be tens of milliseconds off, or more, and
+  `g.clock` can't tell. `clock="wall"` forces this; `clock="reference"` refuses it.
+
 ## Files
 
 Streams load on first access and are cached. A zip is read in place, without extracting it.
