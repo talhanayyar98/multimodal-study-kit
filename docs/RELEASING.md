@@ -24,7 +24,7 @@ Do this once. The npm steps have to be followed by the release within two days, 
 
 1. **Open questions.** Check the sign of the head-pose angles with the recorded clip ([face.md](face.md#conventions)), and the university’s rules for publishing software.
 2. **GitHub**, in the repository’s settings:
-   - Pages: set the source to GitHub Actions. Then run the Docs workflow by hand.
+   - Pages: set the source to GitHub Actions. Then run the “Docs and demo” workflow by hand. It puts the docs online, and the demo study at `/demo/`.
    - Security: turn on private vulnerability reporting. [SECURITY.md](../SECURITY.md) relies on it.
    - Environments: create `release` and require your own review, so nothing gets published without your OK.
 3. **npm.** Create the free organisation `mmstudykit` on npmjs.com. npm can only trust a workflow for packages that exist, so publish them by hand once, as version 0.0.0. Then let the release workflow publish from now on:
@@ -38,5 +38,5 @@ Do this once. The npm steps have to be followed by the release within two days, 
    ```
 4. **PyPI.** Under “Publishing” in your account, add a pending publisher: project `mmstudykit`, owner `talhanayyar98`, repository `multimodal-study-kit`, workflow `release.yml`, environment `release`.
 5. **A DOI (optional).** Turn the repository on at [zenodo.org](https://zenodo.org/account/settings/github/). Zenodo then archives every release, and gives it a DOI that papers can cite. Add it to `CITATION.cff`.
-6. Remove the notices that say the packages aren’t published. Find them with `git grep "not published yet"`.
+6. Remove the notices that say the packages aren’t published. Find them with `git grep "not published yet"`. In [the notebook](../notebooks/analyse-a-recording.ipynb), install the release from PyPI instead of from GitHub: `%pip install --quiet mmstudykit`.
 7. Do the release, above.

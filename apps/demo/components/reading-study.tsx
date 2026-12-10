@@ -10,6 +10,7 @@ import { pointer } from '@mmstudykit/sensors/pointer';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 
+import { BASE_PATH } from '../lib/site';
 import { languageFromAddress, LanguageProvider } from './language';
 import type { Language } from './language';
 import { Recap, recapSink } from './recap';
@@ -37,7 +38,12 @@ function config(participantId: string): SessionConfig {
     participantId,
     ...(group && { group }),
     ...(group && uploadUrl && { referenceClock: timeServer({ url: uploadUrl }) }),
-    sensors: [page(), pointer(), keyboard(), face({ fps: 15 })],
+    sensors: [
+      page(),
+      pointer(),
+      keyboard(),
+      face({ fps: 15, assets: `${BASE_PATH}/mmstudykit-face/` }),
+    ],
     sinks: [recapSink, ...(uploadUrl ? [httpSink({ url: uploadUrl })] : [])],
   };
 }

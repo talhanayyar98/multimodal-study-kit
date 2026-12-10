@@ -1,6 +1,6 @@
 # PLAN — multimodal-study-kit (working name)
 
-> Status: **M7 done**, 2026-12-09: groups, several participants on one clock. Ready for the first release, which the maintainer starts ([docs/RELEASING.md](docs/RELEASING.md)). From M2, the head-pose sign check and the face-detection e2e still wait for the recorded clip (Q5). See [§11](#11-milestones-refined). Every open question in [§12](#12-open-questions) is decided.
+> Status: **M8 done**, 2026-12-09: the demo online and a notebook for Colab. M7 (groups) before it. Ready for the first release, which the maintainer starts ([docs/RELEASING.md](docs/RELEASING.md)). From M2, the head-pose sign check and the face-detection e2e still wait for the recorded clip (Q5). See [§11](#11-milestones-refined). Every open question in [§12](#12-open-questions) is decided.
 > This plan covers architecture, the public API (what a researcher's code looks like), the refined milestones, risks, and the questions that need answers before M1.
 > Everything marked _verified_ was checked against current packages or docs on 2026-11-15 (see [§13 Verification log](#13-verification-log)). Everything else is a design proposal.
 
@@ -514,34 +514,35 @@ CI notes:
 
 All versions were checked on npm and PyPI on 2026-11-15. Each runtime dependency is justified here, and any new one also goes in its commit message.
 
-| Tool / dep                                 | Version                  | Why                                                                                                                                                      |
-| ------------------------------------------ | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Node                                       | 24 LTS                   | Vitest 5 needs ^22.12 or ^24; ESLint 10 needs ≥ 20.19                                                                                                    |
-| pnpm (workspaces, catalogs)                | 12.21.0                  | Workspace linking; `catalog:` keeps dev-tool versions in one place                                                                                       |
-| Turborepo                                  | 2.11                     | Task graph + caching (brief). At five packages, `pnpm -r` would also do; Turbo earns its keep in CI caching                                              |
-| TypeScript                                 | **6.0.3**                | Not 7.0: typescript-eslint peer range is `<6.1.0` (§0.12)                                                                                                |
-| ESLint + typescript-eslint + @eslint/js    | 10.15 / 8.72 / 10.0      | Type-aware linting (flat config)                                                                                                                         |
-| eslint-config-prettier, Prettier           | 10.1 / 3.10              | Formatting owned by Prettier                                                                                                                             |
-| Vitest + Vite                              | 5.1 / 8.3                | Unit tests; Vite is a required peer of Vitest 5                                                                                                          |
-| ajv (dev)                                  | 8.20                     | Validate fixtures/manifests against the JSON Schema in tests                                                                                             |
-| fflate (core, M1)                          | 0.8.3                    | Streaming zip; small, MIT, tree-shakable. Entry mtime pinned (see §13)                                                                                   |
-| @mediapipe/tasks-vision (face, M2)         | **1.2.3 exact**          | FaceLandmarker (Apache-2.0). Exact pin: the metrics audit (Q3) applies to this build; re-audit on any bump                                               |
-| esbuild (face, dev, M2)                    | 0.28.2                   | Bundles the engine into self-hostable worker/ESM assets and the CLI (MIT). pnpm keeps its install script blocked; the platform binary works without it   |
-| IndexedDB wrapper                          | none                     | ~100-line internal wrapper; we need few operations. (`idb` is the fallback if this grows)                                                                |
-| Playwright + @vitest/browser-playwright    | 1.65.1 / 5.1.0           | Vitest browser mode on Chromium/Firefox/WebKit with trusted input (M1); example e2e (M1); fake camera (M2)                                               |
-| Next.js / React (demo, peers)              | 16.5 / 19.3              | Demo app (brief); static export so it can be hosted like a real study. `@mmstudykit/react` also accepts React 18.2                                       |
-| axe-core (dev, M3)                         | 4.14                     | Accessibility checks of every participant screen (MPL-2.0, tests only)                                                                                   |
-| eslint-plugin-react-hooks (dev, M3)        | 7.1                      | React's own lint rules                                                                                                                                   |
-| Atkinson Hyperlegible Next (demo, M3)      | 5.3                      | Self-hosted font made for readability (OFL-1.1). Only the demo and the docs site use it                                                                  |
-| Express (receiver, M3)                     | 5.3                      | Familiar, readable reference server                                                                                                                      |
-| jspsych, html-keyboard-response (dev, M4)  | 8.4 / 2.2                | Tests and the example run against the real jsPsych (MIT). `@mmstudykit/jspsych` itself only uses its types                                               |
-| gifenc (dev, M5)                           | 1.0.3                    | Writes the README’s GIF (MIT, no dependencies). Only runs when someone remakes it                                                                        |
-| TypeDoc + typedoc-plugin-markdown (M5)     | 0.28 / 4.14              | API reference from the source, as Markdown for the site                                                                                                  |
-| VitePress (M5)                             | **2.0 alpha, exact**     | Docs site from the Markdown that’s also read on GitHub. The stable 1.6 is built on Vite 5, which gets no more fixes; 2.0 uses the same Vite as the tests |
-| Changesets (M5)                            | 3.1                      | Versioning/changelogs (brief)                                                                                                                            |
-| Python: numpy, pandas / hatchling / pytest | ≥1.26, ≥2.2 / 1.33 / 9.x | Loader; `requires-python >= 3.11` (3.10 reached end-of-life in Oct 2026)                                                                                 |
-| Python dev: mypy, pandas-stubs             | 2.4 / 3.1                | `mypy --strict` over the loader and tests (§9)                                                                                                           |
-| Library build                              | `tsc`                    | ESM + `.d.ts`. esbuild makes the files that can't be ESM: the face engine (M2) and the script-tag build of `jspsych` (M4)                                |
+| Tool / dep                                  | Version                  | Why                                                                                                                                                      |
+| ------------------------------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Node                                        | 24 LTS                   | Vitest 5 needs ^22.12 or ^24; ESLint 10 needs ≥ 20.19                                                                                                    |
+| pnpm (workspaces, catalogs)                 | 12.21.0                  | Workspace linking; `catalog:` keeps dev-tool versions in one place                                                                                       |
+| Turborepo                                   | 2.11                     | Task graph + caching (brief). At five packages, `pnpm -r` would also do; Turbo earns its keep in CI caching                                              |
+| TypeScript                                  | **6.0.3**                | Not 7.0: typescript-eslint peer range is `<6.1.0` (§0.12)                                                                                                |
+| ESLint + typescript-eslint + @eslint/js     | 10.15 / 8.72 / 10.0      | Type-aware linting (flat config)                                                                                                                         |
+| eslint-config-prettier, Prettier            | 10.1 / 3.10              | Formatting owned by Prettier                                                                                                                             |
+| Vitest + Vite                               | 5.1 / 8.3                | Unit tests; Vite is a required peer of Vitest 5                                                                                                          |
+| ajv (dev)                                   | 8.20                     | Validate fixtures/manifests against the JSON Schema in tests                                                                                             |
+| fflate (core, M1)                           | 0.8.3                    | Streaming zip; small, MIT, tree-shakable. Entry mtime pinned (see §13)                                                                                   |
+| @mediapipe/tasks-vision (face, M2)          | **1.2.3 exact**          | FaceLandmarker (Apache-2.0). Exact pin: the metrics audit (Q3) applies to this build; re-audit on any bump                                               |
+| esbuild (face, dev, M2)                     | 0.28.2                   | Bundles the engine into self-hostable worker/ESM assets and the CLI (MIT). pnpm keeps its install script blocked; the platform binary works without it   |
+| IndexedDB wrapper                           | none                     | ~100-line internal wrapper; we need few operations. (`idb` is the fallback if this grows)                                                                |
+| Playwright + @vitest/browser-playwright     | 1.65.1 / 5.1.0           | Vitest browser mode on Chromium/Firefox/WebKit with trusted input (M1); example e2e (M1); fake camera (M2)                                               |
+| Next.js / React (demo, peers)               | 16.5 / 19.3              | Demo app (brief); static export so it can be hosted like a real study. `@mmstudykit/react` also accepts React 18.2                                       |
+| axe-core (dev, M3)                          | 4.14                     | Accessibility checks of every participant screen (MPL-2.0, tests only)                                                                                   |
+| eslint-plugin-react-hooks (dev, M3)         | 7.1                      | React's own lint rules                                                                                                                                   |
+| Atkinson Hyperlegible Next (demo, M3)       | 5.3                      | Self-hosted font made for readability (OFL-1.1). Only the demo and the docs site use it                                                                  |
+| Express (receiver, M3)                      | 5.3                      | Familiar, readable reference server                                                                                                                      |
+| jspsych, html-keyboard-response (dev, M4)   | 8.4 / 2.2                | Tests and the example run against the real jsPsych (MIT). `@mmstudykit/jspsych` itself only uses its types                                               |
+| gifenc (dev, M5)                            | 1.0.3                    | Writes the README’s GIF (MIT, no dependencies). Only runs when someone remakes it                                                                        |
+| TypeDoc + typedoc-plugin-markdown (M5)      | 0.28 / 4.14              | API reference from the source, as Markdown for the site                                                                                                  |
+| VitePress (M5)                              | **2.0 alpha, exact**     | Docs site from the Markdown that’s also read on GitHub. The stable 1.6 is built on Vite 5, which gets no more fixes; 2.0 uses the same Vite as the tests |
+| Changesets (M5)                             | 3.1                      | Versioning/changelogs (brief)                                                                                                                            |
+| Python: numpy, pandas / hatchling / pytest  | ≥1.26, ≥2.2 / 1.33 / 9.x | Loader; `requires-python >= 3.11` (3.10 reached end-of-life in Oct 2026)                                                                                 |
+| Python dev: mypy, pandas-stubs              | 2.4 / 3.1                | `mypy --strict` over the loader and tests (§9)                                                                                                           |
+| Python dev: matplotlib, nbclient, ipykernel | 3.11 / 0.11 / 7.4        | The notebook (M8): its charts, and running it in the tests. Colab has matplotlib.                                                                        |
+| Library build                               | `tsc`                    | ESM + `.d.ts`. esbuild makes the files that can't be ESM: the face engine (M2) and the script-tag build of `jspsych` (M4)                                |
 
 No GPL or AGPL dependencies (WebGazer is GPL and is not used). CI checks this, and that the published packages only bring permissive licences (`pnpm licenses:check`).
 
@@ -772,6 +773,34 @@ Known limitations:
 - Members aren't matched or started together. That's the task app's job (and a classroom mode later).
 - Accuracy over real networks isn't measured yet, only bounded by `rtt`, which is reported per member.
 - The group consent text in Finnish needs a native speaker's check, like the rest of M6's Finnish.
+
+### M8 — The demo online, and a notebook
+
+Added after M7. Someone who hears about the kit should be able to try it in minutes, with nothing to install: take part in the demo study, look at their own recording as a researcher, then analyse it in Python.
+
+- **The demo on GitHub Pages**, below the docs at `/multimodal-study-kit/demo/`. `NEXT_PUBLIC_BASE_PATH` sets Next's `basePath`, and the face sensor's asset folder follows it. The docs workflow builds both and publishes them together, on a release tag or by hand.
+- **Example recordings** in `examples/data`: one person, and a group of two. A script ([apps/demo/scripts/examples.mjs](apps/demo/scripts/examples.mjs)) takes part in the real study in Chromium, with human-like pointer movement, pauses, a changed answer and a typing mistake, and keeps the zip a participant downloads. The researcher view opens them from a button or the address (`/view/?example=pair-1`).
+- **A notebook**, [notebooks/analyse-a-recording.ipynb](notebooks/analyse-a-recording.ipynb), opened in Colab from the demo's last page, the researcher view and the READMEs. It uses the examples, or zips the participant uploads (a Colab form checkbox). It shows what's in a recording, the markers, everything on one timeline, each question, the self-report, an `epochs` window, the camera data when there is some, and a group with `load_group`. Until PyPI, it installs the package from GitHub.
+
+**Status: done (2026-12-09).**
+
+- The demo's end-to-end test now serves the site below the root (`/kit/demo`), so nothing may assume the root. In Chromium and Firefox the face sensor then has to find its files below it, or no frames are recorded. It also opens both examples, and checks the Colab link on the last page.
+- The site was also built exactly as the workflow does, laid out as on Pages, and walked through in Chromium with a fake camera: docs, demo, study, researcher view, examples. No request failed.
+- `tests/test_notebook.py` runs the notebook with nbclient on the examples, downloading them from a `file://` address, and on an example with face data added. A new CI job runs the Python tests and the notebook with Colab's versions: Python 3.13, pandas 2.2.3, NumPy 2.4.6, matplotlib 3.10.0, from [googlecolab/backend-info](https://github.com/googlecolab/backend-info) on 2026-12-07. That's also the first test of the pandas 2.2 the package says it supports. Everything passed on them unchanged.
+- The GitHub install line (`pip install "mmstudykit @ git+…#subdirectory=python/mmstudykit"`) was checked in a clean environment.
+
+Decisions:
+
+- **GitHub Pages, below the docs.** Free, already set up for the docs, HTTPS (cameras need it), and the CSP is in the pages themselves, so no headers are needed.
+- **The examples have no face data.** A script can't show a face to a test camera. Recording a real person would publish their face data, which is the maintainer's choice to make. Until then, the notebook's camera section is tested with face data added to an example.
+- **The notebook is committed without outputs**, and a test checks that. Colab shows it empty until it runs.
+
+Known limitations:
+
+- The examples can't show what the camera records.
+- The live demo needs Pages turned on, and the workflow run on `main` ([docs/RELEASING.md](docs/RELEASING.md)).
+- Colab itself wasn't driven: it needs a Google sign-in. What runs there was tested with its versions instead. The examples' download from `github.com/…/raw/main/…` wasn't tested from here, since the sandbox can't reach raw.githubusercontent.com.
+- The Finnish sentence on the last page about Colab needs a native speaker's check.
 
 ## 12. Open questions
 

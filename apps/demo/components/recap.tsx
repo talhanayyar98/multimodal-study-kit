@@ -7,6 +7,7 @@ import { useState } from 'react';
 import type { PointerEvent, ReactNode } from 'react';
 
 import { finished } from '../lib/finished';
+import { COLAB } from '../lib/site';
 import { useLanguage } from './language';
 
 /** At least half a second each, so a steady 15 frames per second looks steady. */
@@ -39,6 +40,7 @@ const TEXT = {
     saved: 'Your answers are saved. You can close this page.',
     researcher: 'See it as a researcher',
     download: 'Download the data',
+    colab: ['Then you can analyse it in Python, in your browser: ', 'open the notebook in Colab'],
     back: 'Back to the start page',
     total: (time: string) => `${time} in total`,
     after: (time: string, event: string) => `${time}, after ${event}`,
@@ -66,6 +68,7 @@ const TEXT = {
     saved: 'Vastauksesi on tallennettu. Voit sulkea tämän sivun.',
     researcher: 'Katso tutkijan näkymässä',
     download: 'Lataa tiedot',
+    colab: ['Sitten voit analysoida ne Pythonilla selaimessasi: ', 'avaa muistikirja Colabissa'],
     back: 'Takaisin aloitussivulle',
     total: (time: string) => `${time} yhteensä`,
     after: (time: string, event: string) => `${time}, viimeksi: ${event}`,
@@ -162,6 +165,12 @@ export function Recap(): ReactNode {
             {text.download}
           </a>
         </div>
+      )}
+      {data && (
+        <p className="quiet">
+          {text.colab[0]}
+          <a href={COLAB}>{text.colab[1]}</a>.
+        </p>
       )}
       <p>
         <Link href="/">{text.back}</Link>

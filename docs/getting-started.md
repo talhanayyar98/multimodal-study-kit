@@ -6,7 +6,7 @@ How is your study built?
 - **With jsPsych:** see the [jsPsych guide](jspsych.md).
 - **With anything else:** go on here.
 
-To see what it looks like first, run the example study and its researcher view from [the repository](../README.md#development):
+To see what it looks like first, [take part in the demo study](https://talhanayyar98.github.io/multimodal-study-kit/demo/) and look at your recording as a researcher. Then [analyse it in Colab](https://colab.research.google.com/github/talhanayyar98/multimodal-study-kit/blob/main/notebooks/analyse-a-recording.ipynb). Or run the demo from [the repository](../README.md#development):
 
 ```sh
 pnpm install && pnpm build:packages

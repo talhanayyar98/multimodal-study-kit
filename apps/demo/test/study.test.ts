@@ -1,6 +1,7 @@
 /**
  * The whole demo, end to end: the exported site under its strict Content-Security-Policy, the
- * participant's way through it, uploads to the real receiver, and the researcher view.
+ * participant's way through it, uploads to the real receiver, and the researcher view. The site is
+ * served from a path below the root, as on GitHub Pages, so nothing may assume it's at the root.
  *
  * Also the privacy guarantee for a complete study (PLAN.md §5): nothing contacts another server,
  * no picture is stored or uploaded, and nothing typed is in the data.
@@ -25,6 +26,8 @@ import { binaryMarkers, imageFindings, storedData } from '../../../packages/face
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const fixtures = join(root, '../../spec/fixtures');
 const dataDir = mkdtempSync(join(tmpdir(), 'mmsk-demo-'));
+/** Where the site is served from. */
+const base = '/kit/demo';
 let server: Server;
 let origin: string;
 /** When false, the upload server can't be reached. */
@@ -39,6 +42,7 @@ beforeAll(async () => {
       NODE_ENV: 'production',
       OUT_DIR: '.e2e',
       NEXT_PUBLIC_UPLOAD_URL: '/api',
+      NEXT_PUBLIC_BASE_PATH: base,
     },
   });
   const app = express();
@@ -47,7 +51,7 @@ beforeAll(async () => {
     else res.destroy();
   });
   app.use('/api', createReceiver({ dataDir }));
-  app.use(express.static(join(root, '.e2e')));
+  app.use(base, express.static(join(root, '.e2e')));
   await new Promise<void>((resolve) => {
     server = app.listen(0, '127.0.0.1', () => {
       resolve();
@@ -154,7 +158,7 @@ describe.each(engines)('demo study ($name)', ({ type, camera, launch }) => {
     page.on('console', (m) => {
       if (m.type() === 'error') report(m.text());
     });
-    await page.goto(origin + path);
+    await page.goto(origin + base + path);
   }
 
   const button = (name: string) => page.getByRole('button', { name, exact: true });
@@ -211,6 +215,11 @@ describe.each(engines)('demo study ($name)', ({ type, camera, launch }) => {
     await answer(true);
     await title('Thank you for taking part').waitFor();
     await accessible(page);
+    expect(
+      await page.getByRole('link', { name: 'open the notebook in Colab' }).getAttribute('href'),
+    ).toBe(
+      'https://colab.research.google.com/github/talhanayyar98/multimodal-study-kit/blob/main/notebooks/analyse-a-recording.ipynb',
+    );
     const left = await page.evaluate(storedData);
     expect(left.indexedDB).toEqual({ 'mmstudykit/chunks': [], 'mmstudykit/sessions': [] });
 
@@ -446,6 +455,26 @@ describe.each(engines)('demo study ($name)', ({ type, camera, launch }) => {
     // The group comes first, then each member's own recording.
     await page.getByRole('combobox', { name: 'Recording' }).selectOption({ index: 2 });
     await title('G2').waitFor();
+    expect(escaped).toEqual([]);
+    expect(problems).toEqual([]);
+  });
+
+  it('opens the example recordings that come with the site', async () => {
+    await open('/');
+    await page.getByRole('link', { name: 'Look at an example' }).click();
+    await title('P01').waitFor();
+    await page.getByText('Not allowed by the participant: camera').waitFor();
+    await expect.poll(() => page.locator('td', { hasText: 'question_shown' }).count()).toBe(3);
+    await page.getByText('session = load_session("reading.zip")').waitFor();
+    await accessible(page);
+    await page.getByRole('button', { name: 'two people at once' }).click();
+    await title('Group pair-1').waitFor();
+    await page.getByText('Lined up by the clock of the server').waitFor();
+    await page.getByText('group = load_group("pair-1", group="pair-1")').waitFor();
+    await accessible(page);
+    // An address that opens the example by itself, to send to someone.
+    await open('/view/?example=pair-1');
+    await title('Group pair-1').waitFor();
     expect(escaped).toEqual([]);
     expect(problems).toEqual([]);
   });

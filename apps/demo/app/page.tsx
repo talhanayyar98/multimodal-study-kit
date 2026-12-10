@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { Brand } from '../components/brand';
 import { Code } from '../components/code';
 import { Recorder } from '../components/recorder';
+import { COLAB, REPOSITORY } from '../lib/site';
 
 const CODE = `<Study
   title="Reading study"
@@ -65,7 +66,7 @@ export default function Home(): ReactNode {
         <Brand />
         <nav>
           <Link href="/view/">Open a recording</Link>
-          <a href="https://github.com/talhanayyar98/multimodal-study-kit">GitHub</a>
+          <a href={REPOSITORY}>GitHub</a>
         </nav>
       </header>
       <main>
@@ -134,6 +135,10 @@ export default function Home(): ReactNode {
             <Link className="call" href="/view/">
               Open a recording
             </Link>
+            <p>
+              No recording yet? <Link href="/view/?example=reading">Look at an example</Link>, or
+              analyse it in Python, in your browser: <a href={COLAB}>open the notebook in Colab</a>.
+            </p>
           </div>
         </section>
       </main>

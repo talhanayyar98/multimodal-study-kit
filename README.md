@@ -2,6 +2,8 @@
 
 Record behavior in browser-based research studies: webcam face features, pointer movement, keystroke timing, page events and task markers. Everything is on one clock, and exported as files that Python and R read in one line.
 
+**Try it:** [take part in the demo study][demo] (two minutes, and nothing is sent anywhere), then [analyse your recording in Colab][colab], without installing anything.
+
 - **Private by design.** Pictures from the camera are analysed on the participant’s device and never stored or sent. What was typed isn’t recorded. Nothing contacts a server you didn’t set up.
 - **Consent included.** Participants choose each sensor, and can pause or leave at any time. Leaving deletes their data.
 - **Participants’ own words, on the same clock.** Ask short questions during the task, such as “How do you feel right now?”, on a schedule or when something happens. [Self-reports](docs/react.md#self-reports-during-the-task)
@@ -59,6 +61,8 @@ s.epochs("trial", (-500, 3000), "face.headpose")   # head movement around every 
 s.marker_table("probe")                            # every self-report, one row each
 ```
 
+Or in your browser, on an example or your own recording: [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)][colab]
+
 [The Python package](python/mmstudykit/README.md) · [The file format, for other languages](spec/README.md) · [A server to collect the data](apps/receiver/README.md)
 
 ## Is it right for my study?
@@ -83,7 +87,8 @@ Read [how to contribute](CONTRIBUTING.md). [PLAN.md](PLAN.md) explains the desig
 | `python/mmstudykit` | the Python package                                              |
 | `apps/demo`         | a complete example study, and the researcher view               |
 | `apps/receiver`     | a small server that collects sessions                           |
-| `examples/`         | a study without a framework, and a jsPsych experiment           |
+| `examples/`         | a study without a framework, a jsPsych experiment, example data |
+| `notebooks/`        | a notebook that analyses a recording, for Colab                 |
 | `spec/`             | the file format and the upload protocol                         |
 | `docs/`             | the documentation, also [as a site][docs]                       |
 | `benchmarks/`       | what measures [timing and performance](docs/benchmarks.md)      |
@@ -100,3 +105,5 @@ Turborepo and Next.js collect anonymous usage data from developers by default. T
 [Apache-2.0](LICENSE)
 
 [docs]: https://talhanayyar98.github.io/multimodal-study-kit/
+[demo]: https://talhanayyar98.github.io/multimodal-study-kit/demo/
+[colab]: https://colab.research.google.com/github/talhanayyar98/multimodal-study-kit/blob/main/notebooks/analyse-a-recording.ipynb
